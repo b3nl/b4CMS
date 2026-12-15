@@ -10,6 +10,7 @@ use b4CMS\Exceptions\{ContentDirectoryNotFoundException, InvalidContentException
 use b4CMS\Models\{Page, Post, Tag};
 use b4CMS\Services\{ContentFileParser, ContentImportService, ReadingTimeService};
 use b4CMS\Tests\Concerns\{RegistersFixedRoutes, WritesPostFiles};
+use b4CMS\Tests\Fakes\PageTitleCodeBlock;
 use b4CMS\Tests\TestCase;
 use DateTimeImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -450,6 +451,24 @@ final class ContentImportServiceTest extends TestCase
         );
 
         $this->contentImportService->import(...$this->getContentDirectories());
+    }
+
+    public function testImportRendersCodeBlockComponentsOnceEveryPostAndPageIsSaved(): void
+    {
+        config(['b4cms.code_blocks' => ['title' => PageTitleCodeBlock::class]]);
+        $this->writePageFile('about.md', $this->getFrontMatter('About'), "```title\nzebra\n```\n");
+        $this->writePageFile('zebra.md', $this->getFrontMatter('Zebra'));
+
+        $first = $this->contentImportService->import(...$this->getContentDirectories())->getResult(ContentType::PAGE);
+
+        self::assertSame([2, 0, 0], [$first->created, $first->updated, $first->unchanged]);
+        self::assertSame("<p>Zebra</p>\n", Page::query()->where('slug', 'about')->firstOrFail()->html);
+
+        $this->writePageFile('zebra.md', $this->getFrontMatter('Striped'));
+        $second = $this->contentImportService->import(...$this->getContentDirectories())->getResult(ContentType::PAGE);
+
+        self::assertSame([0, 2, 0], [$second->created, $second->updated, $second->unchanged]);
+        self::assertSame("<p>Striped</p>\n", Page::query()->where('slug', 'about')->firstOrFail()->html);
     }
 
     public function testImportRendersTheTableOfContentsOfFlaggedPosts(): void

@@ -8,6 +8,7 @@ use League\CommonMark\Environment\Environment;
 use League\CommonMark\Event\DocumentParsedEvent;
 use League\CommonMark\Exception\CommonMarkException;
 use League\CommonMark\Extension\CommonMark\CommonMarkCoreExtension;
+use League\CommonMark\Extension\CommonMark\Node\Block\FencedCode;
 use League\CommonMark\Extension\CommonMark\Node\Inline\Image;
 use League\CommonMark\Extension\Embed\EmbedExtension;
 use League\CommonMark\Extension\ExternalLink\ExternalLinkExtension;
@@ -21,8 +22,9 @@ use Tempest\Highlight\CommonMark\HighlightExtension;
 /**
  * Renders the Markdown body of a post to HTML.
  *
- * GitHub flavoured Markdown, anchored headings, highlighted code, lazily loaded images, footnotes, YouTube embeds from
- * a bare URL on a line of its own, `rel="noopener"` on external links and, on request, a table of contents.
+ * GitHub flavoured Markdown, anchored headings, highlighted code (or the host's component for a label
+ * `b4cms.code_blocks` maps), lazily loaded images, footnotes, YouTube embeds from a bare URL on a line of its own,
+ * `rel="noopener"` on external links and, on request, a table of contents.
  *
  * The posts are written by the author and live in the repository, so their inline HTML is kept.
  */
@@ -134,6 +136,8 @@ class MarkdownRenderer
             $environment->addExtension(app(TableOfContentsExtension::class));
             $environment->addExtension(app(EmbedExtension::class));
             $environment->addEventListener(DocumentParsedEvent::class, $this->addImageAttributes(...));
+            // Before the highlighter (priority 10), which renders every block.
+            $environment->addRenderer(FencedCode::class, app(CodeBlockNodeRenderer::class), PHP_INT_MAX);
 
             $this->converter = app(MarkdownConverter::class, ['environment' => $environment]);
         }

@@ -8,6 +8,7 @@ use b4CMS\Exceptions\{
     ContentDirectoryNotFoundException,
     ContentScaffoldException,
     ImportException,
+    InvalidConfiguredClassException,
     InvalidContentException,
     InvalidRendererException,
     InvalidViewNameException,
@@ -43,6 +44,14 @@ final class ExceptionMessagesTest extends TestCase
             'The title [🧠✨] has no letter or digit left for the file name.',
             ContentScaffoldException::forTitleWithoutSlug('🧠✨')->getMessage(),
         );
+    }
+
+    public function testInvalidConfiguredClassException(): void
+    {
+        $exception = InvalidConfiguredClassException::forKey('b4cms.code_blocks.x', 'Blade component');
+
+        self::assertInstanceOf(InvalidArgumentException::class, $exception);
+        self::assertSame('b4cms.code_blocks.x must name a Blade component', $exception->getMessage());
     }
 
     public function testInvalidContentExceptionMessages(): void

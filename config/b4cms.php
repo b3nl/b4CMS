@@ -113,4 +113,18 @@ return [
 
     'inertia_component_prefix' => 'b4cms/',
 
+    /*
+    |--------------------------------------------------------------------------
+    | Code blocks
+    |--------------------------------------------------------------------------
+    |
+    | The label of a fenced code block (```mermaid) mapped to the Blade
+    | component that shows its blocks, a component implementing
+    | `b4CMS\Contracts\CodeBlockComponent`. It renders on the import; a block
+    | of another label shows its highlighted code.
+    |
+    */
+
+    'code_blocks' => [],
+
 ];

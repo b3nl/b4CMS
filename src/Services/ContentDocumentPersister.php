@@ -10,7 +10,9 @@ use b4CMS\Models\{Page, Post};
 use b4CMS\Repositories\{PageRepository, PostRepository, TagRepository};
 
 /**
- * Writes one parsed post or page with its rendered HTML into the database.
+ * Writes one parsed post or page into the database: first its data, then its rendered HTML.
+ *
+ * The HTML comes second, so the code block components that render it can read every post and page of the import.
  */
 class ContentDocumentPersister
 {
@@ -24,32 +26,75 @@ class ContentDocumentPersister
     }
 
     /**
-     * Creates or updates the post or page of a document and says which of the two it did, or that nothing changed.
+     * Returns the stored post or page of a document, a new one if none is stored.
+     *
+     * @param ContentDocument $document
+     *
+     * @return Page|Post
+     */
+    private function findOrMake(ContentDocument $document): Page|Post
+    {
+        return match ($document->type) {
+            ContentType::PAGE => $this->pageRepository->findBySlug($document->slug) ?? app(Page::class),
+            ContentType::POST => $this->postRepository->findBySlug($document->slug) ?? app(Post::class),
+        };
+    }
+
+    /**
+     * Creates or updates the post or page of a document without its HTML and says what it did.
+     *
+     * `created`, `updated` or, when nothing changed, `unchanged`. A new one has an empty HTML until `persistHtml()`
+     * stores it.
+     *
+     * @param ContentDocument $document
+     *
+     * @return 'created'|'unchanged'|'updated'
+     */
+    public function persist(ContentDocument $document): string
+    {
+        $content = $this->findOrMake($document);
+
+        return match (true) {
+            $content instanceof Page => $this->persistPage($content, $document),
+            $content instanceof Post => $this->persistPost($content, $document),
+        };
+    }
+
+    /**
+     * Stores the rendered HTML of a document's post or page and says whether it changed.
+     *
+     * The post or page is the one `persist()` saved; a post gets the reading time of the HTML too.
      *
      * @param ContentDocument $document
      * @param string $html
      *
-     * @return 'created'|'unchanged'|'updated'
+     * @return bool
      */
-    public function persist(ContentDocument $document, string $html): string
+    public function persistHtml(ContentDocument $document, string $html): bool
     {
-        return match ($document->type) {
-            ContentType::PAGE => $this->persistPage($document, $html),
-            ContentType::POST => $this->persistPost($document, $html),
-        };
+        $content = $this->findOrMake($document);
+        $content->html = $html;
+
+        if ($content instanceof Post) {
+            $content->reading_minutes = $this->readingTimeService->getMinutes($html);
+        }
+
+        $isChanged = $content->isDirty();
+        $content->save();
+
+        return $isChanged;
     }
 
     /**
      * Creates or updates the page of a document.
      *
+     * @param Page $page
      * @param ContentDocument $document
-     * @param string $html
      *
      * @return 'created'|'unchanged'|'updated'
      */
-    private function persistPage(ContentDocument $document, string $html): string
+    private function persistPage(Page $page, ContentDocument $document): string
     {
-        $page = $this->pageRepository->findBySlug($document->slug) ?? app(Page::class);
         $isNew = !$page->exists;
 
         $page->fill([
@@ -58,7 +103,7 @@ class ContentDocumentPersister
             'description' => $document->description,
             'author' => $document->author,
             'body' => $document->body,
-            'html' => $html,
+            'html' => $isNew ? '' : $page->html,
             'draft' => $document->draft,
             'published_at' => $document->publishedAt,
             'modified_at' => $document->modifiedAt,
@@ -77,14 +122,13 @@ class ContentDocumentPersister
     /**
      * Creates or updates the post of a document and files it under its tags.
      *
+     * @param Post $post
      * @param ContentDocument $document
-     * @param string $html
      *
      * @return 'created'|'unchanged'|'updated'
      */
-    private function persistPost(ContentDocument $document, string $html): string
+    private function persistPost(Post $post, ContentDocument $document): string
     {
-        $post = $this->postRepository->findBySlug($document->slug) ?? app(Post::class);
         $isNew = !$post->exists;
 
         $post->fill([
@@ -93,12 +137,11 @@ class ContentDocumentPersister
             'description' => $document->description,
             'author' => $document->author,
             'body' => $document->body,
-            'html' => $html,
+            'html' => $isNew ? '' : $post->html,
             'featured' => $document->featured,
             'draft' => $document->draft,
             'published_at' => $document->publishedAt,
             'modified_at' => $document->modifiedAt,
-            'reading_minutes' => $this->readingTimeService->getMinutes($html),
             'og_image' => $document->ogImage,
             'canonical_url' => $document->canonicalUrl,
             'source_file' => $document->sourceFile,

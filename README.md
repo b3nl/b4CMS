@@ -22,6 +22,7 @@ this repository, published on [Packagist](https://packagist.org/packages/b3nl/b4
 - **Routes** `b4CMS\Routing\ContentRoutes` — `all()` registers every feature with one call, one method per feature for a host that wants more control.
 - **Renderer** `b4CMS\Contracts\PageRenderer`, the `BladePageRenderer` and `InertiaPageRenderer` it ships, and
   `b4CMS\Rendering\PageDataSerializer`.
+- **Code blocks** `b4CMS\Contracts\CodeBlockComponent`.
 - **Commands** `b4cms:import` (alias `cms:import`, deprecated), `b4cms:new-post`, `b4cms:new-page`.
 - **Middleware** `b4CMS\Http\Middleware\ImportChangedContent` — opt-in, local auto-import.
 - **Scheduled command** `b4cms:publish-scheduled` (alias `cms:publish-scheduled`, deprecated) — scheduled every minute
@@ -74,6 +75,7 @@ guest page with its CSRF token is cached and served to every guest.
 | `views` | `[]` | The host's overrides of the view names: a view key mapped to a view (`['home' => 'blog.start']`); a key left out uses its default, see [Renderer](#renderer). An unknown key throws `UnknownViewKeyException` |
 | `renderer` | `b4CMS\Rendering\BladePageRenderer` | The `PageRenderer` that answers the pages; `b4CMS\Rendering\InertiaPageRenderer` for an Inertia host, see [Renderer](#renderer). A class that is no `PageRenderer` throws `InvalidRendererException` |
 | `inertia_component_prefix` | `b4cms/` | Prefix of the Inertia page components the `InertiaPageRenderer` answers with |
+| `code_blocks` | `[]` | A fenced code block's label mapped to the Blade component that shows it, see [Code blocks](#code-blocks). A class that is no `CodeBlockComponent` Blade component throws `InvalidConfiguredClassException` |
 | `fonts_path` | `null`: the fonts the package bundles | Directory with `IBMPlexMono-Bold.ttf` and `IBMPlexMono-Regular.ttf` for the Open Graph images (IBM Plex Mono, OFL) |
 
 ### Content files
@@ -201,6 +203,36 @@ An Inertia host sets `'renderer' => b4CMS\Rendering\InertiaPageRenderer::class`.
 Inertia page `inertia_component_prefix` + the key with its dots as slashes (`pages.show` → `b4cms/pages/show`) and the
 serialized data as props. It needs `inertiajs/inertia-laravel` (v3), which b4CMS only suggests. Any other host (JSON,
 …) implements `PageRenderer` with the serializer and names its class in `renderer`, or binds it in its own provider.
+
+### Code blocks
+
+A host shows the fenced code blocks of a label (```` ```mermaid ````, a callout, a list of pages) as its own Blade
+component: `code_blocks` maps the label to a component (`Illuminate\View\Component`) that implements
+`b4CMS\Contracts\CodeBlockComponent`. The container builds it with the lines between the fences as `string $code`, so
+it may inject anything else; its output is stored unescaped. A block of another label shows its highlighted code, and
+where nothing renders the label (GitHub's file view) it stays a plain code block.
+
+```php
+'code_blocks' => ['mermaid' => App\View\Components\MermaidDiagram::class],
+```
+
+```php
+final class MermaidDiagram extends Component implements CodeBlockComponent
+{
+    public function __construct(public string $code)
+    {
+    }
+
+    public function render(): View
+    {
+        return view('components.mermaid-diagram');
+    }
+}
+```
+
+The component renders on the import, into the stored `html`: after every imported post and page is saved, so it may
+read them (a list of pages shows their titles and descriptions), but not their `html`, which is rendered in the same
+step. A changed component, mapping or page it reads shows after the next import.
 
 ### Commands
 
