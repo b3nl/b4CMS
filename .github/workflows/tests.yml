@@ -28,6 +28,8 @@ jobs:
           php-version: '8.5'
           tools: composer:v2
           coverage: xdebug
+          # As Herd's PHP: PHPCS reads the Blade fixtures under tests/ as PHP and warns about them without short tags.
+          ini-values: short_open_tag=On
 
       - name: Install Dependencies
         run: composer install --no-interaction --prefer-dist --optimize-autoloader
