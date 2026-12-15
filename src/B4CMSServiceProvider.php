@@ -8,14 +8,14 @@ use b4CMS\Console\Commands\{ImportContentCommand, NewPageCommand, NewPostCommand
 use b4CMS\Contracts\PageRenderer;
 use b4CMS\Events\ContentImported;
 use b4CMS\Listeners\ClearResponseCache;
-use b4CMS\Rendering\BladePageRenderer;
+use b4CMS\Rendering\PageRendererResolver;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Contracts\Events\Dispatcher;
 use Illuminate\Support\ServiceProvider;
 use Override;
 
 /**
- * Registers b4CMS: its configuration, publishable files, commands, cache clearing and the Blade page renderer.
+ * Registers b4CMS: its configuration, publishable files, commands, cache clearing and the configured renderer.
  *
  * The response cache is emptied after every import and, through a schedule entry, every minute for scheduled content.
  *
@@ -55,7 +55,10 @@ final class B4CMSServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->mergeConfigFrom($this->getConfigPath(), 'b4cms');
-        $this->app->bind(PageRenderer::class, BladePageRenderer::class);
+        $this->app->bind(
+            PageRenderer::class,
+            static fn (): PageRenderer => app(PageRendererResolver::class)->resolve(),
+        );
         $this->callAfterResolving(
             Schedule::class,
             static fn (Schedule $schedule) => $schedule->command('b4cms:publish-scheduled')->everyMinute(),

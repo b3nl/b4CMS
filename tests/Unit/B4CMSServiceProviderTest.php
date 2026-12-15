@@ -6,7 +6,7 @@ namespace b4CMS\Tests\Unit;
 
 use b4CMS\B4CMSServiceProvider;
 use b4CMS\Contracts\PageRenderer;
-use b4CMS\Rendering\BladePageRenderer;
+use b4CMS\Rendering\{BladePageRenderer, InertiaPageRenderer};
 use b4CMS\Tests\Fakes\FakePageRenderer;
 use b4CMS\Tests\TestCase;
 use Illuminate\Filesystem\Filesystem;
@@ -64,6 +64,13 @@ final class B4CMSServiceProviderTest extends TestCase
         self::assertSame($renderer, app(PageRenderer::class));
     }
 
+    public function testThePageRendererIsTheOneTheConfigNames(): void
+    {
+        config(['b4cms.renderer' => InertiaPageRenderer::class]);
+
+        self::assertInstanceOf(InertiaPageRenderer::class, app(PageRenderer::class));
+    }
+
     public function testTheProviderIsAutoDiscovered(): void
     {
         $composer = json_decode((string) file_get_contents(dirname(__DIR__, 2) . '/composer.json'), true);
@@ -81,5 +88,7 @@ final class B4CMSServiceProviderTest extends TestCase
         self::assertSame('b4cms.', config('b4cms.route_name_prefix'));
         self::assertSame(10, config('b4cms.posts_per_page'));
         self::assertNull(config('b4cms.fonts_path'));
+        self::assertSame(BladePageRenderer::class, config('b4cms.renderer'));
+        self::assertSame('b4cms/', config('b4cms.inertia_component_prefix'));
     }
 }
