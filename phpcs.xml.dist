@@ -1,0 +1,37 @@
+<?xml version="1.0"?>
+<ruleset name="Custom ruleset">
+    <description>My rules for PHP_CodeSniffer</description>
+
+    <file>./database</file>
+    <file>./src</file>
+    <file>./tests</file>
+
+    <rule ref="PHPCompatibility"/>
+    <rule ref="./vendor/best-it/php_codesniffer/src/Standards/BestIt/ruleset.xml">
+        <!-- Imports are grouped by namespace (`use App\Models\{Post, User};`, Pint's group_import). This sniff
+             cannot parse group use statements: it reports wrong blank-line counts that phpcbf cannot fix. Pint
+             enforces the spacing around imports instead (blank_line_after_namespace, single_line_after_imports,
+             no_extra_blank_lines). -->
+        <exclude name="BestIt.Spacing.UseSpacing"/>
+    </rule>
+
+    <rule ref="PSR1.Classes.ClassDeclaration.MissingNamespace">
+        <exclude-pattern>./database/migrations</exclude-pattern>
+    </rule>
+
+    <rule ref="BestIt.DocTags.RequiredClassTags">
+        <exclude-pattern>./database/factories</exclude-pattern>
+        <!-- A class/trait docblock follows the same rules as any other docblock: a
+             summary is required, but @package/@author are not (method docblocks
+             don't require them either). This also keeps PHPCS aligned with Pint's
+             phpdoc_no_package fixer, which strips @package. -->
+        <exclude name="BestIt.DocTags.RequiredClassTags.TagOccurrenceMinPackage"/>
+        <exclude name="BestIt.DocTags.RequiredClassTags.TagOccurrenceMinAuthor"/>
+    </rule>
+
+    <rule ref="PSR1.Methods.CamelCapsMethodName.NotCamelCaps">
+        <exclude-pattern>./tests</exclude-pattern>
+    </rule>
+
+    <config name="testVersion" value="8.5"/>
+</ruleset>

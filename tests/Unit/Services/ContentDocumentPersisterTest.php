@@ -1,0 +1,100 @@
+<?php
+
+declare(strict_types=1);
+
+namespace b4CMS\Tests\Unit\Services;
+
+use b4CMS\Data\ContentDocument;
+use b4CMS\Enums\ContentType;
+use b4CMS\Models\{Page, Post};
+use b4CMS\Services\{ContentDocumentPersister, ReadingTimeService};
+use b4CMS\Tests\TestCase;
+use Carbon\CarbonImmutable;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+
+final class ContentDocumentPersisterTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private const string HTML = "<p>Body</p>\n";
+
+    private ContentDocumentPersister $contentDocumentPersister;
+
+    /**
+     * Creates a document of the type.
+     *
+     * @param ContentType $type
+     * @param mixed[] $overrides
+     *
+     * @return ContentDocument
+     */
+    private function createDocument(ContentType $type, array $overrides = []): ContentDocument
+    {
+        return app(ContentDocument::class, [...[
+            'type' => $type,
+            'slug' => 'hello',
+            'title' => 'Hello',
+            'description' => 'Description',
+            'author' => 'Author',
+            'publishedAt' => CarbonImmutable::parse('2024-01-02T10:00:00Z'),
+            'modifiedAt' => null,
+            'featured' => true,
+            'draft' => false,
+            'tableOfContents' => false,
+            'tags' => ['php' => 'PHP'],
+            'ogImage' => null,
+            'canonicalUrl' => null,
+            'body' => "Body\n",
+            'sourceFile' => 'hello.md',
+        ], ...$overrides]);
+    }
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->contentDocumentPersister = app(ContentDocumentPersister::class);
+    }
+
+    public function testPersistCreatesUpdatesAndKeepsAPage(): void
+    {
+        $document = $this->createDocument(ContentType::PAGE);
+
+        self::assertSame('created', $this->contentDocumentPersister->persist($document, self::HTML));
+        self::assertSame('unchanged', $this->contentDocumentPersister->persist($document, self::HTML));
+        self::assertSame(
+            'updated',
+            $this->contentDocumentPersister->persist(
+                $this->createDocument(ContentType::PAGE, ['title' => 'Changed']),
+                self::HTML,
+            ),
+        );
+
+        $page = Page::query()->sole();
+        self::assertSame('Changed', $page->title);
+        self::assertSame(self::HTML, $page->html);
+        self::assertSame(0, Post::query()->count());
+    }
+
+    public function testPersistCreatesUpdatesAndKeepsAPostWithItsTags(): void
+    {
+        $document = $this->createDocument(ContentType::POST);
+
+        self::assertSame('created', $this->contentDocumentPersister->persist($document, self::HTML));
+        self::assertSame('unchanged', $this->contentDocumentPersister->persist($document, self::HTML));
+        self::assertSame(
+            'updated',
+            $this->contentDocumentPersister->persist(
+                $this->createDocument(ContentType::POST, ['tags' => ['laravel' => 'Laravel']]),
+                self::HTML,
+            ),
+        );
+
+        $post = Post::query()->sole();
+        self::assertTrue($post->featured);
+        self::assertSame(self::HTML, $post->html);
+        self::assertSame(app(ReadingTimeService::class)->getMinutes(self::HTML), $post->reading_minutes);
+        self::assertSame(['laravel'], $post->tags()->pluck('slug')->all());
+        self::assertSame(0, Page::query()->count());
+    }
+}

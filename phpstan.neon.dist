@@ -1,0 +1,17 @@
+includes:
+    - ./phpstan-baseline.neon
+    - ./vendor/larastan/larastan/extension.neon
+parameters:
+    configDirectories:
+        - config
+    ignoreErrors:
+        - identifier: missingType.generics
+        - identifier: missingType.iterableValue
+    level: max
+    paths:
+        - database
+        - src
+        - config
+        - tests
+    reportUnmatchedIgnoredErrors: false
+    treatPhpDocTypesAsCertain: false

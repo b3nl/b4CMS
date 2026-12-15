@@ -1,0 +1,150 @@
+deptrac:
+    layers:
+        - name: CacheProfiles
+          collectors:
+              - type: classNameRegex
+                value: '#^b4CMS\\Http\\CacheProfiles\\.*#'
+        - name: Commands
+          collectors:
+              - type: classNameRegex
+                value: '#^b4CMS\\Console\\Commands\\.*#'
+        - name: Contracts
+          collectors:
+              - type: classNameRegex
+                value: '#^b4CMS\\Contracts\\.*#'
+        - name: Controllers
+          collectors:
+              - type: classNameRegex
+                value: '#^b4CMS\\Http\\Controllers\\.*#'
+        - name: Data
+          collectors:
+              - type: classNameRegex
+                value: '#^b4CMS\\Data\\.*#'
+        - name: Enums
+          collectors:
+              - type: classNameRegex
+                value: '#^b4CMS\\Enums\\.*#'
+        - name: Events
+          collectors:
+              - type: classNameRegex
+                value: '#^b4CMS\\Events\\.*#'
+        - name: Exceptions
+          collectors:
+              - type: classNameRegex
+                value: '#^b4CMS\\Exceptions\\.*#'
+        - name: Factories
+          collectors:
+              - type: classNameRegex
+                value: '#^b4CMS\\Database\\Factories\\.*#'
+        - name: Listeners
+          collectors:
+              - type: classNameRegex
+                value: '#^b4CMS\\Listeners\\.*#'
+        - name: Middleware
+          collectors:
+              - type: classNameRegex
+                value: '#^b4CMS\\Http\\Middleware\\.*#'
+        - name: Models
+          collectors:
+              - type: classNameRegex
+                value: '#^b4CMS\\Models\\.*#'
+        - name: Providers
+          collectors:
+              - type: classNameRegex
+                value: '#^b4CMS\\.*Provider$#'
+        - name: Rendering
+          collectors:
+              - type: classNameRegex
+                value: '#^b4CMS\\Rendering\\.*#'
+        - name: Repositories
+          collectors:
+              - type: classNameRegex
+                value: '#^b4CMS\\Repositories\\.*#'
+        - name: Requests
+          collectors:
+              - type: classNameRegex
+                value: '#^b4CMS\\Http\\Requests\\.*#'
+        - name: Resources
+          collectors:
+              - type: classNameRegex
+                value: '#^b4CMS\\Http\\Resources\\.*#'
+        - name: Routing
+          collectors:
+              - type: classNameRegex
+                value: '#^b4CMS\\Routing\\.*#'
+        - name: Services
+          collectors:
+              - type: classNameRegex
+                value: '#^b4CMS\\Services\\.*#'
+
+    paths:
+        - ./database
+        - ./src
+
+    ruleset:
+        CacheProfiles: ~
+        Commands:
+            - Services
+            - Models
+            - Enums
+            - Exceptions
+            - Data
+        Contracts: ~
+        Controllers:
+            - Contracts
+            - Enums
+            - Exceptions
+            - Models
+            - Requests
+            - Services
+        Data:
+            - Enums
+        Enums: ~
+        Events: ~
+        Exceptions: ~
+        Factories:
+            - Models
+        Listeners:
+            - Events
+            - Services
+        Middleware:
+            - Services
+            - Data
+            - Models
+            - Enums
+            - Exceptions
+        Models:
+            - Enums
+            - Factories
+        Providers:
+            - Commands
+            - Contracts
+            - Events
+            - Listeners
+            - Rendering
+        Rendering:
+            - Contracts
+            - Exceptions
+            - Models
+            - Resources
+            - Services
+        Repositories:
+            - Models
+            - Enums
+        Requests:
+            - Contracts
+        Resources:
+            - Enums
+            - Models
+            - Services
+        Routing:
+            - Controllers
+            - Exceptions
+            - Services
+        Services:
+            - Repositories
+            - Models
+            - Enums
+            - Events
+            - Exceptions
+            - Data

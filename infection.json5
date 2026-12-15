@@ -1,0 +1,18 @@
+{
+    "$schema": "vendor/infection/infection/resources/schema.json",
+    // Infection skips a mutant when the test classes covering it took longer than this in junit.xml, measured under
+    // coverage, and a skipped mutant does not count in the MSI. Every test class runs the boot code, so keep this
+    // well above the whole suite's time under coverage; the default of 10 s skips mutants silently once it grows.
+    "timeout": 300,
+    "source": {
+        "directories": [
+            "src"
+        ]
+    },
+    "mutators": {
+        "@default": true
+    },
+    "logs": {
+        "text": "storage/logs/infection.log"
+    }
+}

@@ -1,0 +1,111 @@
+{
+    "$schema": "https://getcomposer.org/schema.json",
+    "name": "b3nl/b4cms",
+    "description": "b4CMS — a flat-file blog CMS for Laravel: Markdown posts and pages synchronized into the database.",
+    "type": "library",
+    "keywords": [
+        "blog",
+        "cms",
+        "laravel",
+        "markdown"
+    ],
+    "license": "MIT",
+    "repositories": [
+        {
+            "type": "vcs",
+            "url": "https://github.com/b3nl/PHP_CodeSniffer.git"
+        }
+    ],
+    "require": {
+        "php": "^8.5",
+        "ext-gd": "*",
+        "ext-intl": "*",
+        "laravel/framework": "^13.17",
+        "league/commonmark": "^2.7",
+        "spatie/laravel-feed": "^4.5",
+        "spatie/laravel-responsecache": "^8.7",
+        "spatie/schema-org": "^5.0",
+        "symfony/yaml": "^8.0",
+        "tempest/highlight": "^2.30"
+    },
+    "require-dev": {
+        "best-it/php_codesniffer": "dev-use-fork-instead",
+        "deptrac/deptrac": "^4.6",
+        "infection/infection": "^0.34.0",
+        "larastan/larastan": "^3.9",
+        "laravel/pao": "^1.0.6",
+        "laravel/pint": "^1.27",
+        "mockery/mockery": "^1.6",
+        "orchestra/testbench": "^11.0",
+        "phpcompatibility/php-compatibility": "^10",
+        "phpmd/phpmd": "^2.15",
+        "phpunit/phpunit": "^12.5.12",
+        "rector/rector": "~2.8.4",
+        "squizlabs/php_codesniffer": "^4.0"
+    },
+    "autoload": {
+        "psr-4": {
+            "b4CMS\\": "src/",
+            "b4CMS\\Database\\Factories\\": "database/factories/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "b4CMS\\Tests\\": "tests/"
+        }
+    },
+    "scripts": {
+        "fix": [
+            "@php vendor/bin/phpcbf --ignore=\"**.js\"",
+            "@lint",
+            "@php vendor/bin/rector process",
+            "@php vendor/bin/phpstan analyse --memory-limit=2G --generate-baseline --allow-empty-baseline"
+        ],
+        "lint": [
+            "@php vendor/bin/pint --parallel"
+        ],
+        "lint:check": [
+            "@php vendor/bin/phpmd database,src,tests text ./phpmd.dist.xml",
+            "@php vendor/bin/phpcs --ignore=\"**.js\" -s",
+            "@php vendor/bin/pint --parallel --test",
+            "@php vendor/bin/rector process --dry-run",
+            "@php vendor/bin/deptrac analyse --no-progress",
+            "@php vendor/bin/phpstan analyse --memory-limit=2G"
+        ],
+        "types:check": [
+            "@php vendor/bin/phpstan analyse --memory-limit=2G"
+        ],
+        "test": [
+            "Composer\\Config::disableProcessTimeout",
+            "@php vendor/bin/testbench config:clear --ansi",
+            "@lint:check",
+            "@test:coverage",
+            "@test:mutation"
+        ],
+        "test:coverage": [
+            "Composer\\Config::disableProcessTimeout",
+            "@php vendor/bin/testbench config:clear --ansi",
+            "@putenv XDEBUG_MODE=coverage",
+            "@php vendor/bin/phpunit --coverage-xml=build/logs/coverage-xml --log-junit=build/logs/junit.xml"
+        ],
+        "test:mutation": [
+            "Composer\\Config::disableProcessTimeout",
+            "@php vendor/bin/testbench config:clear --ansi",
+            "@putenv XDEBUG_MODE=off",
+            "@putenv PAO_DISABLE=1",
+            "@php -d auto_prepend_file= vendor/bin/infection --threads=4 --min-msi=100 --min-covered-msi=100 --coverage=build/logs --skip-initial-tests"
+        ]
+    },
+    "config": {
+        "optimize-autoloader": true,
+        "preferred-install": "dist",
+        "sort-packages": true,
+        "allow-plugins": {
+            "dealerdirect/phpcodesniffer-composer-installer": true,
+            "infection/extension-installer": true,
+            "php-http/discovery": true
+        }
+    },
+    "minimum-stability": "alpha",
+    "prefer-stable": true
+}
