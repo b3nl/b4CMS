@@ -9,6 +9,7 @@ use b4CMS\Exceptions\{
     ContentScaffoldException,
     ImportException,
     InvalidContentException,
+    InvalidRendererException,
     InvalidViewNameException,
     MissingContentRouteException,
     PageOutOfRangeException,
@@ -67,6 +68,17 @@ final class ExceptionMessagesTest extends TestCase
         self::assertSame(
             'The front matter of the file [a.md] is no valid YAML mapping: broken',
             InvalidContentException::forUnreadableFrontMatter('a.md', 'broken')->getMessage(),
+        );
+    }
+
+    public function testInvalidRendererException(): void
+    {
+        $exception = InvalidRendererException::forClass('stdClass');
+
+        self::assertInstanceOf(InvalidArgumentException::class, $exception);
+        self::assertSame(
+            'b4cms.renderer must name a b4CMS\\Contracts\\PageRenderer, "stdClass" given',
+            $exception->getMessage(),
         );
     }
 

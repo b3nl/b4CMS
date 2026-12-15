@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+use b4CMS\Rendering\BladePageRenderer;
+
 return [
 
     /*
@@ -93,5 +95,22 @@ return [
     */
 
     'views' => [],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Renderer
+    |--------------------------------------------------------------------------
+    |
+    | The `b4CMS\Contracts\PageRenderer` that answers the pages: the Blade
+    | views above, or `b4CMS\Rendering\InertiaPageRenderer` for an Inertia host
+    | (it needs inertiajs/inertia-laravel). The Inertia renderer answers a page
+    | key with the component of this prefix and the key's dots as slashes
+    | (`pages.show` → `b4cms/pages/show`).
+    |
+    */
+
+    'renderer' => BladePageRenderer::class,
+
+    'inertia_component_prefix' => 'b4cms/',
 
 ];

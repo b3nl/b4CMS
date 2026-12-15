@@ -15,12 +15,13 @@ this repository, published on [Packagist](https://packagist.org/packages/b3nl/b4
 **Public contracts**
 
 - **Provider** `b4CMS\B4CMSServiceProvider` — auto-discovered; it merges and publishes the config, publishes the
-  migrations, registers the commands and binds the renderer.
+  migrations, registers the commands and binds the renderer `b4cms.renderer` names.
 - **Config** `config/b4cms.php` — see [Configuration](#configuration).
 - **Migrations** one per table — `b4cms_contents`, `b4cms_tags`, `b4cms_post_tag`, in that order — published, never
   auto-loaded.
 - **Routes** `b4CMS\Routing\ContentRoutes` — `all()` registers every feature with one call, one method per feature for a host that wants more control.
-- **Renderer** `b4CMS\Contracts\PageRenderer` and `b4CMS\Rendering\PageDataSerializer`.
+- **Renderer** `b4CMS\Contracts\PageRenderer`, the `BladePageRenderer` and `InertiaPageRenderer` it ships, and
+  `b4CMS\Rendering\PageDataSerializer`.
 - **Commands** `b4cms:import` (alias `cms:import`, deprecated), `b4cms:new-post`, `b4cms:new-page`.
 - **Middleware** `b4CMS\Http\Middleware\ImportChangedContent` — opt-in, local auto-import.
 - **Scheduled command** `b4cms:publish-scheduled` (alias `cms:publish-scheduled`, deprecated) — scheduled every minute
@@ -71,6 +72,8 @@ guest page with its CSRF token is cached and served to every guest.
 | `internal_hosts` | `[]` | Hosts whose links get no `rel="noopener"`; the host of `app.url` always counts |
 | `route_name_prefix` | `b4cms.` | Prefix of every route name (`''` keeps `home`, `posts.index`, …) |
 | `views` | `[]` | The host's overrides of the view names: a view key mapped to a view (`['home' => 'blog.start']`); a key left out uses its default, see [Renderer](#renderer). An unknown key throws `UnknownViewKeyException` |
+| `renderer` | `b4CMS\Rendering\BladePageRenderer` | The `PageRenderer` that answers the pages; `b4CMS\Rendering\InertiaPageRenderer` for an Inertia host, see [Renderer](#renderer). A class that is no `PageRenderer` throws `InvalidRendererException` |
+| `inertia_component_prefix` | `b4cms/` | Prefix of the Inertia page components the `InertiaPageRenderer` answers with |
 | `fonts_path` | `null`: the fonts the package bundles | Directory with `IBMPlexMono-Bold.ttf` and `IBMPlexMono-Regular.ttf` for the Open Graph images (IBM Plex Mono, OFL) |
 
 ### Content files
@@ -189,29 +192,15 @@ The default `sitemap.pages` lists each fixed route that is registered (`home`, `
 `archives`, `search`) and every listed post, page and tag page; the default `meta.llms` lists the title, the description
 and the listed posts. A host replaces any of them through `b4cms.views`.
 
-A JSON-based host binds its own renderer and lets `PageDataSerializer` turn the data into plain arrays — models
-become `PostResource` / `PageResource` / `TagResource` (no Markdown source, no internal column; a tag's `url` is null
-when the host registers no `tags()`), paginators their `data` and `meta`, collections lists; anything else throws
-`UnsupportedPageDataException`. The list queries load the tags of their posts with them. An Inertia example (the
-package depends on neither Inertia nor the example):
+`PageDataSerializer` turns the data into plain arrays — models become `PostResource` / `PageResource` /
+`TagResource` (no Markdown source, no internal column; a tag's `url` is null when the host registers no `tags()`),
+paginators their `data` and `meta`, collections lists; anything else throws `UnsupportedPageDataException`. The list
+queries load the tags of their posts with them.
 
-```php
-final readonly class InertiaPageRenderer implements PageRenderer
-{
-    public function __construct(private PageDataSerializer $serializer)
-    {
-        // just promotions
-    }
-
-    public function render(string $page, array $data): Responsable
-    {
-        return Inertia::render('Blog/' . $page, $this->serializer->toArray($data));
-    }
-}
-
-// AppServiceProvider::register()
-$this->app->bind(PageRenderer::class, InertiaPageRenderer::class);
-```
+An Inertia host sets `'renderer' => b4CMS\Rendering\InertiaPageRenderer::class`. It answers a page key with the
+Inertia page `inertia_component_prefix` + the key with its dots as slashes (`pages.show` → `b4cms/pages/show`) and the
+serialized data as props. It needs `inertiajs/inertia-laravel` (v3), which b4CMS only suggests. Any other host (JSON,
+…) implements `PageRenderer` with the serializer and names its class in `renderer`, or binds it in its own provider.
 
 ### Commands
 
