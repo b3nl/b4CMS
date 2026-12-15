@@ -64,13 +64,16 @@ final class B4CMSServiceProviderTest extends TestCase
         self::assertSame($renderer, app(PageRenderer::class));
     }
 
-    public function testTheProviderIsNotAutoDiscovered(): void
+    public function testTheProviderIsAutoDiscovered(): void
     {
         $composer = json_decode((string) file_get_contents(dirname(__DIR__, 2) . '/composer.json'), true);
 
         self::assertIsArray($composer);
         self::assertSame('b3nl/b4cms', $composer['name'] ?? null);
-        self::assertNull(data_get($composer, 'extra.laravel'));
+        self::assertSame(
+            ['laravel' => ['providers' => [B4CMSServiceProvider::class]]],
+            $composer['extra'] ?? null,
+        );
     }
 
     public function testTheProviderMergesTheDefaultConfig(): void
