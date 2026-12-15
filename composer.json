@@ -106,6 +106,13 @@
             "php-http/discovery": true
         }
     },
+    "extra": {
+        "laravel": {
+            "providers": [
+                "b4CMS\\B4CMSServiceProvider"
+            ]
+        }
+    },
     "minimum-stability": "alpha",
     "prefer-stable": true
 }

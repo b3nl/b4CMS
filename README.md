@@ -10,11 +10,11 @@ the lists, tags, archives, search, feeds, Open Graph images, structured data and
 supplies **data, not a frontend**: every page is handed to a renderer the host chooses (Blade, Inertia, JSON).
 
 Its first consumer is the blog [ecommerce-developer.de](https://ecommerce-developer.de). Releases are the git tags of
-this repository (`0.1.0` first); there is no Packagist release yet.
+this repository, published on [Packagist](https://packagist.org/packages/b3nl/b4cms).
 
 **Public contracts**
 
-- **Provider** `b4CMS\B4CMSServiceProvider` — not auto-discovered; it merges and publishes the config, publishes the
+- **Provider** `b4CMS\B4CMSServiceProvider` — auto-discovered; it merges and publishes the config, publishes the
   migrations, registers the commands and binds the renderer.
 - **Config** `config/b4cms.php` — see [Configuration](#configuration).
 - **Migrations** one per table — `b4cms_contents`, `b4cms_tags`, `b4cms_post_tag`, in that order — published, never
@@ -32,23 +32,14 @@ this repository (`0.1.0` first); there is no Packagist release yet.
 
 ### Install
 
-The host requires the package from this GitHub repository (a tagged release, or `dev-main` to follow `main`):
+The host requires the package from Packagist (a tagged release, or `dev-main` to follow `main`):
 
-```json
-{
-    "repositories": [{ "type": "vcs", "url": "https://github.com/b3nl/b4CMS.git" }],
-    "require": { "b3nl/b4cms": "^0.1" }
-}
+```bash
+composer require b3nl/b4cms
 ```
 
-Register the provider in `bootstrap/providers.php`:
-
-```php
-return [
-    App\Providers\AppServiceProvider::class,
-    b4CMS\B4CMSServiceProvider::class,
-];
-```
+Laravel's package discovery registers the provider. A host that lists `b3nl/b4cms` in its `extra.laravel.dont-discover`
+registers `b4CMS\B4CMSServiceProvider` in `bootstrap/providers.php` instead.
 
 Publish what the host owns, then migrate:
 
