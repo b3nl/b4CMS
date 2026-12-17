@@ -5,11 +5,13 @@ declare(strict_types=1);
 namespace b4CMS\Tests\Unit\Services;
 
 use b4CMS\Contracts\FencedCodeRenderer;
+use b4CMS\Exceptions\InvalidTaggedServiceException;
 use b4CMS\Services\{MarkdownRenderer, YouTubeEmbedAdapter};
-use b4CMS\Tests\Fakes\ShoutingFencedCodeRenderer;
+use b4CMS\Tests\Fakes\{ShoutingFencedCodeRenderer, WhisperingFencedCodeRenderer};
 use b4CMS\Tests\TestCase;
 use Illuminate\Support\Facades\File;
 use PHPUnit\Framework\Attributes\DataProvider;
+use stdClass;
 
 final class MarkdownRendererTest extends TestCase
 {
@@ -218,6 +220,19 @@ final class MarkdownRendererTest extends TestCase
         self::assertStringNotContainsString('javascript:', $html);
     }
 
+    public function testRenderRefusesATaggedServiceOfAnotherKind(): void
+    {
+        app()->tag([stdClass::class], FencedCodeRenderer::TAG);
+
+        $this->expectExceptionObject(InvalidTaggedServiceException::forTag(
+            FencedCodeRenderer::TAG,
+            stdClass::class,
+            FencedCodeRenderer::class,
+        ));
+
+        $this->markdownRenderer->render('Text');
+    }
+
     public function testRenderRendersACodeBlockOfATaggedLabelWithItsRenderer(): void
     {
         app()->tag([ShoutingFencedCodeRenderer::class], FencedCodeRenderer::TAG);
@@ -225,6 +240,19 @@ final class MarkdownRendererTest extends TestCase
         self::assertStringStartsWith(
             "<p class=\"shout\">HI</p>\n<pre data-lang=\"php\"",
             $this->markdownRenderer->render("```shout\nhi\n```\n\n```php\necho 1;\n```"),
+        );
+    }
+
+    public function testRenderRendersACodeBlockWithTheFirstTaggedRendererThatReturnsHtml(): void
+    {
+        app()->tag(
+            [ShoutingFencedCodeRenderer::class, WhisperingFencedCodeRenderer::class],
+            FencedCodeRenderer::TAG,
+        );
+
+        self::assertSame(
+            "<p class=\"shout\">HI</p>\n<p class=\"whisper\">pass</p>\n",
+            $this->markdownRenderer->render("```shout\nHi\n```\n\n```shout\npass\n```"),
         );
     }
 

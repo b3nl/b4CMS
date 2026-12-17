@@ -8,9 +8,6 @@ use b4CMS\Contracts\FencedCodeRenderer;
 use b4CMS\Services\MarkdownRenderer;
 use b4CMS\Tests\Fakes\LoudViewFencedCodeRenderer;
 use b4CMS\Tests\TestCase;
-use InvalidArgumentException;
-use League\CommonMark\Node\Block\Paragraph;
-use League\CommonMark\Renderer\ChildNodeRendererInterface;
 
 final class ViewFencedCodeRendererTest extends TestCase
 {
@@ -21,18 +18,6 @@ final class ViewFencedCodeRendererTest extends TestCase
         self::assertSame(
             "<p class=\"loud\">HI &lt;3</p>\n\n",
             app(MarkdownRenderer::class)->render("```loud\nhi <3\n```"),
-        );
-    }
-
-    public function testOnlyFencedCodeIsRendered(): void
-    {
-        $this->expectExceptionObject(
-            new InvalidArgumentException('Only a fenced code block is rendered here, ' . Paragraph::class . ' given.'),
-        );
-
-        app(LoudViewFencedCodeRenderer::class)->render(
-            new Paragraph(),
-            self::createStub(ChildNodeRendererInterface::class),
         );
     }
 }

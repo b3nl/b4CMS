@@ -7,11 +7,12 @@ namespace b4CMS\Contracts;
 use League\CommonMark\Renderer\NodeRendererInterface;
 
 /**
- * Renders the fenced code blocks of one label (```` ```mermaid ````) in place of their highlighted code.
+ * A CommonMark renderer of the host for fenced code blocks (```` ```mermaid ````), in place of their highlighted code.
  *
- * A host registers it by tagging the service with `TAG`. `render()` is CommonMark's: it gets the block's
- * `FencedCode` node and returns its HTML, or null to leave the block to the next renderer of its label and finally
- * to the highlighter. The renderers of a label are asked in the order they were tagged.
+ * A host tags the service with `TAG`; b4CMS adds every tagged renderer to its CommonMark environment for `FencedCode`,
+ * before the highlighter, in the order they were tagged. CommonMark asks it for every fenced code block: `render()`
+ * returns the HTML of a block it renders and null for any other, which goes on to the next renderer and finally to
+ * the highlighter. `b4CMS\Rendering\AbstractFencedCodeRenderer` makes that check by label.
  *
  * It renders on the import, after every imported post and page is saved, so it may read them, but not their HTML:
  * that is what is being rendered. Its HTML is stored as it is, unescaped.
@@ -19,11 +20,4 @@ use League\CommonMark\Renderer\NodeRendererInterface;
 interface FencedCodeRenderer extends NodeRendererInterface
 {
     public const string TAG = 'b4cms.fenced_code_renderers';
-
-    /**
-     * Returns the label of the blocks it renders: the first word after the opening fence.
-     *
-     * @return string
-     */
-    public function getLabel(): string;
 }

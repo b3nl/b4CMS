@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace b4CMS\Services;
 
+use b4CMS\Contracts\FencedCodeRenderer;
+use b4CMS\Exceptions\InvalidTaggedServiceException;
 use League\CommonMark\Environment\Environment;
 use League\CommonMark\Event\DocumentParsedEvent;
 use League\CommonMark\Exception\CommonMarkException;
@@ -69,6 +71,11 @@ class MarkdownRenderer
     /**
      * The first heading level that is anchored and listed in the table of contents; `#` is the post title.
      */
+    /**
+     * Above the highlighter (10), which renders every fenced code block; equal priorities keep the tag order.
+     */
+    private const int FENCED_CODE_RENDERER_PRIORITY = 100;
+
     private const int MIN_HEADING_LEVEL = 2;
 
     private const string TABLE_OF_CONTENTS_PLACEHOLDER = '[TOC]';
@@ -77,6 +84,30 @@ class MarkdownRenderer
      * The converter, built on first use.
      */
     private ?MarkdownConverter $converter = null;
+
+    /**
+     * Adds the host's tagged `FencedCodeRenderer`s, in the order they were tagged.
+     *
+     * @param Environment $environment
+     *
+     * @throws InvalidTaggedServiceException When a tagged service is no `FencedCodeRenderer`.
+     *
+     * @return void
+     */
+    private function addFencedCodeRenderers(Environment $environment): void
+    {
+        foreach (app()->tagged(FencedCodeRenderer::TAG) as $renderer) {
+            if (!($renderer instanceof FencedCodeRenderer)) {
+                throw InvalidTaggedServiceException::forTag(
+                    FencedCodeRenderer::TAG,
+                    get_debug_type($renderer),
+                    FencedCodeRenderer::class,
+                );
+            }
+
+            $environment->addRenderer(FencedCode::class, $renderer, self::FENCED_CODE_RENDERER_PRIORITY);
+        }
+    }
 
     /**
      * Lets the browser load the images lazily and, for an image in `public/`, reserve its space.
@@ -136,8 +167,7 @@ class MarkdownRenderer
             $environment->addExtension(app(TableOfContentsExtension::class));
             $environment->addExtension(app(EmbedExtension::class));
             $environment->addEventListener(DocumentParsedEvent::class, $this->addImageAttributes(...));
-            // Before the highlighter (priority 10), which renders every block.
-            $environment->addRenderer(FencedCode::class, app(CodeBlockNodeRenderer::class), PHP_INT_MAX);
+            $this->addFencedCodeRenderers($environment);
 
             $this->converter = app(MarkdownConverter::class, ['environment' => $environment]);
         }
@@ -164,10 +194,11 @@ class MarkdownRenderer
     /**
      * Renders Markdown to HTML, optionally with a table of contents of its `##` and `###` headings on top.
      *
-     * @throws CommonMarkException If the Markdown cannot be rendered.
-     *
      * @param string $markdown
      * @param bool $withTableOfContents
+     *
+     * @throws CommonMarkException If the Markdown cannot be rendered.
+     * @throws InvalidTaggedServiceException When a service tagged `FencedCodeRenderer::TAG` is no `FencedCodeRenderer`.
      *
      * @return string
      */

@@ -22,8 +22,8 @@ this repository, published on [Packagist](https://packagist.org/packages/b3nl/b4
 - **Routes** `b4CMS\Routing\ContentRoutes` — `all()` registers every feature with one call, one method per feature for a host that wants more control.
 - **Renderer** `b4CMS\Contracts\PageRenderer`, the `BladePageRenderer` and `InertiaPageRenderer` it ships, and
   `b4CMS\Rendering\PageDataSerializer`.
-- **Code blocks** `b4CMS\Contracts\FencedCodeRenderer`, tagged `FencedCodeRenderer::TAG`, and the
-  `b4CMS\Rendering\ViewFencedCodeRenderer` that renders through a view.
+- **Code blocks** `b4CMS\Contracts\FencedCodeRenderer`, tagged `FencedCodeRenderer::TAG`, and the base classes
+  `b4CMS\Rendering\AbstractFencedCodeRenderer` (one label) and `ViewFencedCodeRenderer` (through a view).
 - **Commands** `b4cms:import` (alias `cms:import`, deprecated), `b4cms:new-post`, `b4cms:new-page`.
 - **Middleware** `b4CMS\Http\Middleware\ImportChangedContent` — opt-in, local auto-import.
 - **Scheduled command** `b4cms:publish-scheduled` (alias `cms:publish-scheduled`, deprecated) — scheduled every minute
@@ -206,38 +206,39 @@ serialized data as props. It needs `inertiajs/inertia-laravel` (v3), which b4CMS
 
 ### Code blocks
 
-A host renders the fenced code blocks of a label (```` ```mermaid ````, a callout, a list of pages) itself: it
-implements `b4CMS\Contracts\FencedCodeRenderer`, which extends CommonMark's `NodeRendererInterface` with
-`getLabel()`, and tags the service with `FencedCodeRenderer::TAG` in a service provider's `register()`. The container
-builds it, so it may inject anything. `render()` gets the block's `FencedCode` node (its code is `getLiteral()`) and
-returns the HTML, stored as it is, unescaped; null leaves the block to the next renderer of its label, in the order
-they were tagged, and finally to the highlighter. Where nothing renders the label (GitHub's file view) it stays a plain
-code block. A tagged service that is no `FencedCodeRenderer` throws `InvalidTaggedServiceException`.
+A host renders the fenced code blocks of a label (```` ```mermaid ````, a callout, a list of pages) itself, with a
+CommonMark renderer that implements `b4CMS\Contracts\FencedCodeRenderer` (CommonMark's `NodeRendererInterface`) and
+is tagged `FencedCodeRenderer::TAG` in a service provider's `register()`. b4CMS adds every tagged renderer to its
+CommonMark environment for `FencedCode`, before the highlighter, in the order they were tagged; the container builds
+them, so they may inject anything. CommonMark asks a renderer for every fenced code block: it returns the HTML of a
+block it renders, stored as it is, unescaped, and null for any other, which goes on to the next renderer and finally
+to the highlighter. Where nothing renders the label (GitHub's file view) it stays a plain code block. A tagged service
+that is no `FencedCodeRenderer` throws `InvalidTaggedServiceException`.
 
 ```php
 $this->app->tag([App\Markdown\MermaidRenderer::class], FencedCodeRenderer::TAG);
 ```
 
+The abstract `b4CMS\Rendering\AbstractFencedCodeRenderer` makes the check: it renders only the blocks whose first word
+after the fence is its `getLabel()`, through `renderBlock()`, and returns null for everything else.
+
 ```php
-final class MermaidRenderer implements FencedCodeRenderer
+final class MermaidRenderer extends AbstractFencedCodeRenderer
 {
     public function getLabel(): string
     {
         return 'mermaid';
     }
 
-    public function render(Node $node, ChildNodeRendererInterface $childRenderer): ?string
+    protected function renderBlock(FencedCode $node, ChildNodeRendererInterface $childRenderer): string
     {
-        assert($node instanceof FencedCode);
-
         return '<pre class="mermaid">' . e($node->getLiteral()) . '</pre>';
     }
 }
 ```
 
-A renderer that only fills a template extends the abstract `b4CMS\Rendering\ViewFencedCodeRenderer`: it names its
-label and returns a block's Laravel view with its data from `getView()`, so Blade's `{{ }}` escapes the code like any
-value. It may inject a service that looks the data up.
+A renderer that only fills a template extends `b4CMS\Rendering\ViewFencedCodeRenderer` instead: it returns a block's
+Laravel view with its data from `getView()`, so Blade's `{{ }}` escapes the code like any value.
 
 ```php
 final class MermaidRenderer extends ViewFencedCodeRenderer

@@ -4,18 +4,17 @@ declare(strict_types=1);
 
 namespace b4CMS\Tests\Fakes;
 
-use b4CMS\Contracts\FencedCodeRenderer;
+use b4CMS\Rendering\AbstractFencedCodeRenderer;
 use b4CMS\Repositories\PageRepository;
 use League\CommonMark\Extension\CommonMark\Node\Block\FencedCode;
-use League\CommonMark\Node\Node;
 use League\CommonMark\Renderer\ChildNodeRendererInterface;
 
 /**
  * Renders a `title` block as the title of the page whose slug it holds, as a list of pages would.
  */
-final readonly class PageTitleFencedCodeRenderer implements FencedCodeRenderer
+final class PageTitleFencedCodeRenderer extends AbstractFencedCodeRenderer
 {
-    public function __construct(private PageRepository $pageRepository)
+    public function __construct(private readonly PageRepository $pageRepository)
     {
         // just promotions
     }
@@ -25,10 +24,8 @@ final readonly class PageTitleFencedCodeRenderer implements FencedCodeRenderer
         return 'title';
     }
 
-    public function render(Node $node, ChildNodeRendererInterface $childRenderer): string
+    protected function renderBlock(FencedCode $node, ChildNodeRendererInterface $childRenderer): string
     {
-        $slug = $node instanceof FencedCode ? trim($node->getLiteral()) : '';
-
-        return '<p>' . ($this->pageRepository->findBySlug($slug)->title ?? 'none') . '</p>';
+        return '<p>' . ($this->pageRepository->findBySlug(trim($node->getLiteral()))->title ?? 'none') . '</p>';
     }
 }
