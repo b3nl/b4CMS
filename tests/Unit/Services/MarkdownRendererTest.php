@@ -4,8 +4,9 @@ declare(strict_types=1);
 
 namespace b4CMS\Tests\Unit\Services;
 
+use b4CMS\Contracts\FencedCodeRenderer;
 use b4CMS\Services\{MarkdownRenderer, YouTubeEmbedAdapter};
-use b4CMS\Tests\Fakes\ShoutingCodeBlock;
+use b4CMS\Tests\Fakes\ShoutingFencedCodeRenderer;
 use b4CMS\Tests\TestCase;
 use Illuminate\Support\Facades\File;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -217,21 +218,21 @@ final class MarkdownRendererTest extends TestCase
         self::assertStringNotContainsString('javascript:', $html);
     }
 
+    public function testRenderRendersACodeBlockOfATaggedLabelWithItsRenderer(): void
+    {
+        app()->tag([ShoutingFencedCodeRenderer::class], FencedCodeRenderer::TAG);
+
+        self::assertStringStartsWith(
+            "<p class=\"shout\">HI</p>\n<pre data-lang=\"php\"",
+            $this->markdownRenderer->render("```shout\nhi\n```\n\n```php\necho 1;\n```"),
+        );
+    }
+
     public function testRenderReusesItsConverter(): void
     {
         self::assertSame(
             $this->markdownRenderer->render("## Same\n"),
             $this->markdownRenderer->render("## Same\n"),
-        );
-    }
-
-    public function testRenderShowsACodeBlockOfAMappedLabelAsItsComponent(): void
-    {
-        config(['b4cms.code_blocks' => ['shout' => ShoutingCodeBlock::class]]);
-
-        self::assertStringStartsWith(
-            "<p class=\"shout\">HI</p>\n<pre data-lang=\"php\"",
-            $this->markdownRenderer->render("```shout\nhi\n```\n\n```php\necho 1;\n```"),
         );
     }
 

@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace b4CMS\Tests\Unit\Services;
 
-use b4CMS\Contracts\CodeBlockComponent;
-use b4CMS\Exceptions\InvalidConfiguredClassException;
+use b4CMS\Contracts\FencedCodeRenderer;
+use b4CMS\Exceptions\InvalidTaggedServiceException;
 use b4CMS\Services\CodeBlockNodeRenderer;
-use b4CMS\Tests\Fakes\{ComponentlessCodeBlock, ShoutingCodeBlock, UnmarkedComponent};
+use b4CMS\Tests\Fakes\{ShoutingFencedCodeRenderer, WhisperingFencedCodeRenderer};
 use b4CMS\Tests\TestCase;
 use InvalidArgumentException;
 use League\CommonMark\Environment\Environment;
@@ -31,26 +31,11 @@ final class CodeBlockNodeRendererTest extends TestCase
     }
 
     /**
-     * Values of a code block label that name no code block component.
-     *
-     * @return array<string, array{mixed}>
-     */
-    public static function provideInvalidComponents(): array
-    {
-        return [
-            'a class of another kind' => [stdClass::class],
-            'a Blade component without the interface' => [UnmarkedComponent::class],
-            'the interface without a Blade component' => [ComponentlessCodeBlock::class],
-            'no class name' => [true],
-        ];
-    }
-
-    /**
-     * Info strings whose first word is no mapped label, and the HTML of the next renderer for their block.
+     * Info strings whose first word is no tagged label, and the HTML of the next renderer for their block.
      *
      * @return array<string, array{string, string}>
      */
-    public static function provideUnmappedInfos(): array
+    public static function provideUntaggedInfos(): array
     {
         return [
             'no info' => ['', "<pre><code>shout\n</code></pre>\n"],
@@ -59,38 +44,45 @@ final class CodeBlockNodeRendererTest extends TestCase
         ];
     }
 
-    protected function setUp(): void
+    public function testABlockIsLeftToTheNextRendererWhenEveryRendererOfItsLabelReturnsNull(): void
     {
-        parent::setUp();
+        app()->tag([ShoutingFencedCodeRenderer::class], FencedCodeRenderer::TAG);
 
-        config(['b4cms.code_blocks' => ['shout' => ShoutingCodeBlock::class]]);
-    }
-
-    public function testABlockOfAMappedLabelIsItsComponentBuiltWithTheCode(): void
-    {
         self::assertSame(
-            "<p>Before</p>\n<p class=\"shout\">HELLO\nWORLD <3</p>\n<p>After</p>\n",
-            $this->convert("Before\n\n```shout extra words\nhello\nworld <3\n```\n\nAfter"),
+            "<pre><code class=\"language-shout\">pass\n</code></pre>\n",
+            $this->convert("```shout\npass\n```"),
         );
     }
 
-    #[DataProvider('provideUnmappedInfos')]
-    public function testABlockOfNoMappedLabelIsLeftToTheNextRenderer(string $info, string $html): void
+    public function testABlockOfATaggedLabelIsRenderedByItsRenderer(): void
     {
+        app()->tag([ShoutingFencedCodeRenderer::class], FencedCodeRenderer::TAG);
+
+        self::assertSame(
+            "<p>Before</p>\n<p class=\"shout\">HELLO\nWORLD</p>\n<p>After</p>\n",
+            $this->convert("Before\n\n```shout extra words\nhello\nworld\n```\n\nAfter"),
+        );
+    }
+
+    #[DataProvider('provideUntaggedInfos')]
+    public function testABlockOfNoTaggedLabelIsLeftToTheNextRenderer(string $info, string $html): void
+    {
+        app()->tag([ShoutingFencedCodeRenderer::class], FencedCodeRenderer::TAG);
+
         self::assertSame($html, $this->convert("```{$info}\nshout\n```"));
     }
 
-    #[DataProvider('provideInvalidComponents')]
-    public function testALabelMappedToNoCodeBlockComponentThrows(mixed $class): void
+    public function testATaggedServiceOfAnotherKindThrows(): void
     {
-        config(['b4cms.code_blocks' => ['shout' => $class]]);
+        app()->tag([stdClass::class], FencedCodeRenderer::TAG);
 
-        $this->expectExceptionObject(InvalidConfiguredClassException::forKey(
-            'b4cms.code_blocks.shout',
-            'Blade component implementing ' . CodeBlockComponent::class,
+        $this->expectExceptionObject(InvalidTaggedServiceException::forTag(
+            FencedCodeRenderer::TAG,
+            stdClass::class,
+            FencedCodeRenderer::class,
         ));
 
-        $this->convert("```shout\nhi\n```");
+        app(CodeBlockNodeRenderer::class);
     }
 
     public function testOnlyFencedCodeIsRendered(): void
@@ -102,6 +94,19 @@ final class CodeBlockNodeRendererTest extends TestCase
         app(CodeBlockNodeRenderer::class)->render(
             new Paragraph(),
             self::createStub(ChildNodeRendererInterface::class),
+        );
+    }
+
+    public function testTheFirstRendererOfALabelThatReturnsHtmlRendersTheBlock(): void
+    {
+        app()->tag(
+            [ShoutingFencedCodeRenderer::class, WhisperingFencedCodeRenderer::class],
+            FencedCodeRenderer::TAG,
+        );
+
+        self::assertSame(
+            "<p class=\"shout\">HI</p>\n<p class=\"whisper\">pass</p>\n",
+            $this->convert("```shout\nHi\n```\n\n```shout\npass\n```"),
         );
     }
 }

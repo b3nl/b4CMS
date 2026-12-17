@@ -4,66 +4,67 @@ declare(strict_types=1);
 
 namespace b4CMS\Services;
 
-use b4CMS\Contracts\CodeBlockComponent;
-use b4CMS\Exceptions\InvalidConfiguredClassException;
+use b4CMS\Contracts\FencedCodeRenderer;
+use b4CMS\Exceptions\InvalidTaggedServiceException;
 use Illuminate\Contracts\Container\Container;
-use Illuminate\View\Compilers\BladeCompiler;
-use Illuminate\View\Component;
 use InvalidArgumentException;
 use League\CommonMark\Extension\CommonMark\Node\Block\FencedCode;
 use League\CommonMark\Node\Node;
 use League\CommonMark\Renderer\{ChildNodeRendererInterface, NodeRendererInterface};
+use Stringable;
 
 /**
- * Renders a fenced code block as the Blade component `b4cms.code_blocks` maps its label to.
+ * Hands a fenced code block to the host's `FencedCodeRenderer`s of its label, in the order they were tagged.
  *
- * A block of another label, or without one, is left to the next renderer (the highlighter): CommonMark goes on when a
- * renderer returns null.
+ * The first one that returns HTML renders the block. When none does, or the label has none, it returns null, so
+ * CommonMark goes on to the next renderer (the highlighter).
  */
 final readonly class CodeBlockNodeRenderer implements NodeRendererInterface
 {
-    public function __construct(private Container $container)
-    {
-        // just promotions
-    }
+    /**
+     * The tagged renderers, grouped by their labels.
+     *
+     * @var array<string, list<FencedCodeRenderer>>
+     */
+    private array $renderers;
 
     /**
-     * Returns the component mapped to the label, built with the code, or null when none is mapped.
+     * Groups the services tagged `FencedCodeRenderer::TAG` by their labels.
      *
-     * @throws InvalidConfiguredClassException When the mapped class is no `CodeBlockComponent` Blade component.
+     * @param Container $container
      *
-     * @param string $label
-     * @param string $code
-     *
-     * @return Component|null
+     * @throws InvalidTaggedServiceException When a tagged service is no `FencedCodeRenderer`.
      */
-    private function getComponent(string $label, string $code): ?Component
+    public function __construct(Container $container)
     {
-        $class = config()->array('b4cms.code_blocks')[$label] ?? null;
-        $component = is_string($class) ? $this->container->make($class, ['code' => $code]) : null;
+        $renderers = [];
 
-        if ($class !== null && (!($component instanceof Component) || !($component instanceof CodeBlockComponent))) {
-            throw InvalidConfiguredClassException::forKey(
-                "b4cms.code_blocks.{$label}",
-                'Blade component implementing ' . CodeBlockComponent::class,
-            );
+        foreach ($container->tagged(FencedCodeRenderer::TAG) as $renderer) {
+            if (!($renderer instanceof FencedCodeRenderer)) {
+                throw InvalidTaggedServiceException::forTag(
+                    FencedCodeRenderer::TAG,
+                    get_debug_type($renderer),
+                    FencedCodeRenderer::class,
+                );
+            }
+
+            $renderers[$renderer->getLabel()][] = $renderer;
         }
 
-        return $component instanceof Component ? $component : null;
+        $this->renderers = $renderers;
     }
 
     /**
-     * Renders the block as the component of its label, or returns null to leave it to the next renderer.
+     * Renders the block with the first renderer of its label that returns HTML; null leaves it to the next renderer.
+     *
+     * @throws InvalidArgumentException When the node is no fenced code block.
      *
      * @param Node $node
      * @param ChildNodeRendererInterface $childRenderer
      *
-     * @throws InvalidArgumentException When the node is no fenced code block.
-     * @throws InvalidConfiguredClassException When the label is mapped to no `CodeBlockComponent` Blade component.
-     *
-     * @return string|null
+     * @return Stringable|string|null
      */
-    public function render(Node $node, ChildNodeRendererInterface $childRenderer): ?string
+    public function render(Node $node, ChildNodeRendererInterface $childRenderer): Stringable|string|null
     {
         if (!($node instanceof FencedCode)) {
             throw new InvalidArgumentException(
@@ -71,8 +72,12 @@ final readonly class CodeBlockNodeRenderer implements NodeRendererInterface
             );
         }
 
-        $component = $this->getComponent($node->getInfoWords()[0] ?? '', $node->getLiteral());
+        $html = null;
 
-        return $component instanceof Component ? BladeCompiler::renderComponent($component) : null;
+        foreach ($this->renderers[$node->getInfoWords()[0] ?? ''] ?? [] as $renderer) {
+            $html ??= $renderer->render($node, $childRenderer);
+        }
+
+        return $html;
     }
 }

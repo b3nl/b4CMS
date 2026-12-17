@@ -4,13 +4,14 @@ declare(strict_types=1);
 
 namespace b4CMS\Tests\Unit\Services;
 
+use b4CMS\Contracts\FencedCodeRenderer;
 use b4CMS\Enums\ContentType;
 use b4CMS\Events\ContentImported;
 use b4CMS\Exceptions\{ContentDirectoryNotFoundException, InvalidContentException};
 use b4CMS\Models\{Page, Post, Tag};
 use b4CMS\Services\{ContentFileParser, ContentImportService, ReadingTimeService};
 use b4CMS\Tests\Concerns\{RegistersFixedRoutes, WritesPostFiles};
-use b4CMS\Tests\Fakes\PageTitleCodeBlock;
+use b4CMS\Tests\Fakes\PageTitleFencedCodeRenderer;
 use b4CMS\Tests\TestCase;
 use DateTimeImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -453,9 +454,9 @@ final class ContentImportServiceTest extends TestCase
         $this->contentImportService->import(...$this->getContentDirectories());
     }
 
-    public function testImportRendersCodeBlockComponentsOnceEveryPostAndPageIsSaved(): void
+    public function testImportRendersFencedCodeRenderersOnceEveryPostAndPageIsSaved(): void
     {
-        config(['b4cms.code_blocks' => ['title' => PageTitleCodeBlock::class]]);
+        app()->tag([PageTitleFencedCodeRenderer::class], FencedCodeRenderer::TAG);
         $this->writePageFile('about.md', $this->getFrontMatter('About'), "```title\nzebra\n```\n");
         $this->writePageFile('zebra.md', $this->getFrontMatter('Zebra'));
 

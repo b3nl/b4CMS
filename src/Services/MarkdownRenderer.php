@@ -22,8 +22,8 @@ use Tempest\Highlight\CommonMark\HighlightExtension;
 /**
  * Renders the Markdown body of a post to HTML.
  *
- * GitHub flavoured Markdown, anchored headings, highlighted code (or the host's component for a label
- * `b4cms.code_blocks` maps), lazily loaded images, footnotes, YouTube embeds from a bare URL on a line of its own,
+ * GitHub flavoured Markdown, anchored headings, highlighted code (or the host's `FencedCodeRenderer` for
+ * its label), lazily loaded images, footnotes, YouTube embeds from a bare URL on a line of its own,
  * `rel="noopener"` on external links and, on request, a table of contents.
  *
  * The posts are written by the author and live in the repository, so their inline HTML is kept.

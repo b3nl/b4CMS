@@ -8,9 +8,9 @@ use b4CMS\Exceptions\{
     ContentDirectoryNotFoundException,
     ContentScaffoldException,
     ImportException,
-    InvalidConfiguredClassException,
     InvalidContentException,
     InvalidRendererException,
+    InvalidTaggedServiceException,
     InvalidViewNameException,
     MissingContentRouteException,
     PageOutOfRangeException,
@@ -46,14 +46,6 @@ final class ExceptionMessagesTest extends TestCase
         );
     }
 
-    public function testInvalidConfiguredClassException(): void
-    {
-        $exception = InvalidConfiguredClassException::forKey('b4cms.code_blocks.x', 'Blade component');
-
-        self::assertInstanceOf(InvalidArgumentException::class, $exception);
-        self::assertSame('b4cms.code_blocks.x must name a Blade component', $exception->getMessage());
-    }
-
     public function testInvalidContentExceptionMessages(): void
     {
         self::assertInstanceOf(ImportException::class, InvalidContentException::forMissingFrontMatter('a.md'));
@@ -87,6 +79,17 @@ final class ExceptionMessagesTest extends TestCase
         self::assertInstanceOf(InvalidArgumentException::class, $exception);
         self::assertSame(
             'b4cms.renderer must name a b4CMS\\Contracts\\PageRenderer, "stdClass" given',
+            $exception->getMessage(),
+        );
+    }
+
+    public function testInvalidTaggedServiceException(): void
+    {
+        $exception = InvalidTaggedServiceException::forTag('b4cms.tag', 'App\\Renderer', 'b4CMS\\Contracts\\Renderer');
+
+        self::assertInstanceOf(InvalidArgumentException::class, $exception);
+        self::assertSame(
+            'App\\Renderer is tagged b4cms.tag but does not implement b4CMS\\Contracts\\Renderer',
             $exception->getMessage(),
         );
     }
