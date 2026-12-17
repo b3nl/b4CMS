@@ -13,11 +13,17 @@ use Stringable;
 /**
  * A `FencedCodeRenderer` for the fenced code blocks of one label: the first word after the opening fence.
  *
- * It leaves every other node to the next renderer, so a host only renders its own blocks.
+ * A host sets the label in `$label` (or overrides `getLabel()`). It leaves every other node to the next renderer, so a
+ * host only renders its own blocks; without a label it renders none.
  */
 abstract class AbstractFencedCodeRenderer implements FencedCodeRenderer
 {
-    abstract protected function getLabel(): string;
+    protected ?string $label = null;
+
+    protected function getLabel(): ?string
+    {
+        return $this->label;
+    }
 
     /**
      * Renders a fenced code block of the label; returns null for any other node.

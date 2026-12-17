@@ -220,15 +220,13 @@ $this->app->tag([App\Markdown\MermaidRenderer::class], FencedCodeRenderer::TAG);
 ```
 
 The abstract `b4CMS\Rendering\AbstractFencedCodeRenderer` makes the check: it renders only the blocks whose first word
-after the fence is its `getLabel()`, through `renderBlock()`, and returns null for everything else.
+after the fence is its `$label`, through `renderBlock()`, and returns null for everything else (and for every block
+while `$label` is null). A renderer whose label is only known at runtime overrides `getLabel()` instead.
 
 ```php
 final class MermaidRenderer extends AbstractFencedCodeRenderer
 {
-    protected function getLabel(): string
-    {
-        return 'mermaid';
-    }
+    protected ?string $label = 'mermaid';
 
     protected function renderBlock(FencedCode $node, ChildNodeRendererInterface $childRenderer): string
     {
@@ -243,10 +241,7 @@ Laravel view with its data from `getView()`, so Blade's `{{ }}` escapes the code
 ```php
 final class MermaidRenderer extends ViewFencedCodeRenderer
 {
-    protected function getLabel(): string
-    {
-        return 'mermaid';
-    }
+    protected ?string $label = 'mermaid';
 
     protected function getView(FencedCode $node): View
     {

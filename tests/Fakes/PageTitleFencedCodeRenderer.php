@@ -8,20 +8,19 @@ use b4CMS\Rendering\AbstractFencedCodeRenderer;
 use b4CMS\Repositories\PageRepository;
 use League\CommonMark\Extension\CommonMark\Node\Block\FencedCode;
 use League\CommonMark\Renderer\ChildNodeRendererInterface;
+use Override;
 
 /**
  * Renders a `title` block as the title of the page whose slug it holds, as a list of pages would.
  */
 final class PageTitleFencedCodeRenderer extends AbstractFencedCodeRenderer
 {
+    #[Override]
+    protected ?string $label = 'title';
+
     public function __construct(private readonly PageRepository $pageRepository)
     {
         // just promotions
-    }
-
-    protected function getLabel(): string
-    {
-        return 'title';
     }
 
     protected function renderBlock(FencedCode $node, ChildNodeRendererInterface $childRenderer): string

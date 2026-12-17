@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 namespace b4CMS\Tests\Unit\Rendering;
 
+use b4CMS\Rendering\AbstractFencedCodeRenderer;
 use b4CMS\Tests\Fakes\ShoutingFencedCodeRenderer;
 use b4CMS\Tests\TestCase;
 use League\CommonMark\Extension\CommonMark\Node\Block\FencedCode;
 use League\CommonMark\Node\Block\Paragraph;
 use League\CommonMark\Renderer\ChildNodeRendererInterface;
+use Override;
 use PHPUnit\Framework\Attributes\DataProvider;
 
 final class AbstractFencedCodeRendererTest extends TestCase
@@ -61,6 +63,44 @@ final class AbstractFencedCodeRendererTest extends TestCase
     public function testABlockOfTheLabelTheRendererDeclinesIsLeftToTheNextRenderer(): void
     {
         self::assertNull($this->render($this->makeBlock('shout', "pass\n")));
+    }
+
+    public function testARendererMayNameItsLabelAtRuntime(): void
+    {
+        $renderer = new class extends AbstractFencedCodeRenderer
+        {
+            #[Override]
+            protected function getLabel(): string
+            {
+                return 'run' . 'time';
+            }
+
+            protected function renderBlock(FencedCode $node, ChildNodeRendererInterface $childRenderer): string
+            {
+                return 'rendered';
+            }
+        };
+
+        self::assertSame('rendered', $renderer->render(
+            $this->makeBlock('runtime', "hi\n"),
+            self::createStub(ChildNodeRendererInterface::class),
+        ));
+    }
+
+    public function testARendererWithoutALabelLeavesEveryBlockToTheNextRenderer(): void
+    {
+        $renderer = new class extends AbstractFencedCodeRenderer
+        {
+            protected function renderBlock(FencedCode $node, ChildNodeRendererInterface $childRenderer): string
+            {
+                return 'rendered';
+            }
+        };
+
+        self::assertNull($renderer->render(
+            $this->makeBlock('', "hi\n"),
+            self::createStub(ChildNodeRendererInterface::class),
+        ));
     }
 
     public function testAnotherNodeIsLeftToTheNextRenderer(): void

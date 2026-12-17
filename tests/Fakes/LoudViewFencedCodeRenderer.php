@@ -7,16 +7,15 @@ namespace b4CMS\Tests\Fakes;
 use b4CMS\Rendering\ViewFencedCodeRenderer;
 use Illuminate\Contracts\View\{Factory, View};
 use League\CommonMark\Extension\CommonMark\Node\Block\FencedCode;
+use Override;
 
 /**
  * Renders a `loud` block through the fixture view `code/loud.blade.php`.
  */
 final class LoudViewFencedCodeRenderer extends ViewFencedCodeRenderer
 {
-    protected function getLabel(): string
-    {
-        return 'loud';
-    }
+    #[Override]
+    protected ?string $label = 'loud';
 
     protected function getView(FencedCode $node): View
     {
