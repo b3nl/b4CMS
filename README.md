@@ -22,7 +22,8 @@ this repository, published on [Packagist](https://packagist.org/packages/b3nl/b4
 - **Routes** `b4CMS\Routing\ContentRoutes` — `all()` registers every feature with one call, one method per feature for a host that wants more control.
 - **Renderer** `b4CMS\Contracts\PageRenderer`, the `BladePageRenderer` and `InertiaPageRenderer` it ships, and
   `b4CMS\Rendering\PageDataSerializer`.
-- **Code blocks** `b4CMS\Contracts\FencedCodeRenderer`, tagged `FencedCodeRenderer::TAG`.
+- **Code blocks** `b4CMS\Contracts\FencedCodeRenderer`, tagged `FencedCodeRenderer::TAG`, and the
+  `b4CMS\Rendering\ViewFencedCodeRenderer` that renders through a view.
 - **Commands** `b4cms:import` (alias `cms:import`, deprecated), `b4cms:new-post`, `b4cms:new-page`.
 - **Middleware** `b4CMS\Http\Middleware\ImportChangedContent` — opt-in, local auto-import.
 - **Scheduled command** `b4cms:publish-scheduled` (alias `cms:publish-scheduled`, deprecated) — scheduled every minute
@@ -230,6 +231,25 @@ final class MermaidRenderer implements FencedCodeRenderer
         assert($node instanceof FencedCode);
 
         return '<pre class="mermaid">' . e($node->getLiteral()) . '</pre>';
+    }
+}
+```
+
+A renderer that only fills a template extends the abstract `b4CMS\Rendering\ViewFencedCodeRenderer`: it names its
+label and returns a block's Laravel view with its data from `getView()`, so Blade's `{{ }}` escapes the code like any
+value. It may inject a service that looks the data up.
+
+```php
+final class MermaidRenderer extends ViewFencedCodeRenderer
+{
+    public function getLabel(): string
+    {
+        return 'mermaid';
+    }
+
+    protected function getView(FencedCode $node): View
+    {
+        return view('markdown.mermaid', ['code' => $node->getLiteral()]); // <pre class="mermaid">{{ $code }}</pre>
     }
 }
 ```
