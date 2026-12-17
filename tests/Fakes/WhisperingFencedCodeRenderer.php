@@ -15,7 +15,7 @@ use Override;
 final class WhisperingFencedCodeRenderer extends AbstractFencedCodeRenderer
 {
     #[Override]
-    protected ?string $label = 'shout';
+    protected string $label = 'shout';
 
     protected function renderBlock(FencedCode $node, ChildNodeRendererInterface $childRenderer): string
     {

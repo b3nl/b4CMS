@@ -15,7 +15,7 @@ use Override;
 final class LoudViewFencedCodeRenderer extends ViewFencedCodeRenderer
 {
     #[Override]
-    protected ?string $label = 'loud';
+    protected string $label = 'loud';
 
     protected function getView(FencedCode $node): View
     {

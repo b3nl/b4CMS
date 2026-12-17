@@ -87,22 +87,6 @@ final class AbstractFencedCodeRendererTest extends TestCase
         ));
     }
 
-    public function testARendererWithoutALabelLeavesEveryBlockToTheNextRenderer(): void
-    {
-        $renderer = new class extends AbstractFencedCodeRenderer
-        {
-            protected function renderBlock(FencedCode $node, ChildNodeRendererInterface $childRenderer): string
-            {
-                return 'rendered';
-            }
-        };
-
-        self::assertNull($renderer->render(
-            $this->makeBlock('', "hi\n"),
-            self::createStub(ChildNodeRendererInterface::class),
-        ));
-    }
-
     public function testAnotherNodeIsLeftToTheNextRenderer(): void
     {
         self::assertNull($this->render(new Paragraph()));

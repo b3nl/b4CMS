@@ -16,7 +16,7 @@ use Override;
 final class PageTitleFencedCodeRenderer extends AbstractFencedCodeRenderer
 {
     #[Override]
-    protected ?string $label = 'title';
+    protected string $label = 'title';
 
     public function __construct(private readonly PageRepository $pageRepository)
     {
