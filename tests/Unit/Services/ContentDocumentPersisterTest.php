@@ -56,18 +56,18 @@ final class ContentDocumentPersisterTest extends TestCase
         $this->contentDocumentPersister = app(ContentDocumentPersister::class);
     }
 
-    public function testPersistCreatesUpdatesAndKeepsAPage(): void
+    public function testPersistCreatesUpdatesAndKeepsAPageAndPersistHtmlStoresItsHtml(): void
     {
         $document = $this->createDocument(ContentType::PAGE);
 
-        self::assertSame('created', $this->contentDocumentPersister->persist($document, self::HTML));
-        self::assertSame('unchanged', $this->contentDocumentPersister->persist($document, self::HTML));
+        self::assertSame('created', $this->contentDocumentPersister->persist($document));
+        self::assertSame('', Page::query()->sole()->html);
+        self::assertTrue($this->contentDocumentPersister->persistHtml($document, self::HTML));
+        self::assertFalse($this->contentDocumentPersister->persistHtml($document, self::HTML));
+        self::assertSame('unchanged', $this->contentDocumentPersister->persist($document));
         self::assertSame(
             'updated',
-            $this->contentDocumentPersister->persist(
-                $this->createDocument(ContentType::PAGE, ['title' => 'Changed']),
-                self::HTML,
-            ),
+            $this->contentDocumentPersister->persist($this->createDocument(ContentType::PAGE, ['title' => 'Changed'])),
         );
 
         $page = Page::query()->sole();
@@ -76,17 +76,19 @@ final class ContentDocumentPersisterTest extends TestCase
         self::assertSame(0, Post::query()->count());
     }
 
-    public function testPersistCreatesUpdatesAndKeepsAPostWithItsTags(): void
+    public function testPersistCreatesUpdatesAndKeepsAPostWithItsTagsAndPersistHtmlStoresItsHtml(): void
     {
         $document = $this->createDocument(ContentType::POST);
 
-        self::assertSame('created', $this->contentDocumentPersister->persist($document, self::HTML));
-        self::assertSame('unchanged', $this->contentDocumentPersister->persist($document, self::HTML));
+        self::assertSame('created', $this->contentDocumentPersister->persist($document));
+        self::assertSame('', Post::query()->sole()->html);
+        self::assertTrue($this->contentDocumentPersister->persistHtml($document, self::HTML));
+        self::assertFalse($this->contentDocumentPersister->persistHtml($document, self::HTML));
+        self::assertSame('unchanged', $this->contentDocumentPersister->persist($document));
         self::assertSame(
             'updated',
             $this->contentDocumentPersister->persist(
                 $this->createDocument(ContentType::POST, ['tags' => ['laravel' => 'Laravel']]),
-                self::HTML,
             ),
         );
 
@@ -96,5 +98,16 @@ final class ContentDocumentPersisterTest extends TestCase
         self::assertSame(app(ReadingTimeService::class)->getMinutes(self::HTML), $post->reading_minutes);
         self::assertSame(['laravel'], $post->tags()->pluck('slug')->all());
         self::assertSame(0, Page::query()->count());
+    }
+
+    public function testPersistHtmlStoresTheReadingTimeOfAPostsHtml(): void
+    {
+        $document = $this->createDocument(ContentType::POST);
+        $this->contentDocumentPersister->persist($document);
+        $html = '<p>' . str_repeat('word ', 1000) . '</p>';
+
+        self::assertTrue($this->contentDocumentPersister->persistHtml($document, $html));
+        self::assertSame(app(ReadingTimeService::class)->getMinutes($html), Post::query()->sole()->reading_minutes);
+        self::assertGreaterThan(1, Post::query()->sole()->reading_minutes);
     }
 }

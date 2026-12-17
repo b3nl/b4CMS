@@ -19,8 +19,9 @@ use Throwable;
  * Synchronizes the Markdown posts and pages of the content directories into the database.
  *
  * The files are the source of truth: a post or page is created or updated from its file, and one of an imported
- * type whose file is gone is deleted, as is a tag no post is filed under any more. Everything is validated before
- * the database is touched, and the changes run in one transaction.
+ * type whose file is gone is deleted, as is a tag no post is filed under any more. The files are validated before
+ * the database is touched; the changes run in one transaction. The HTML is rendered in it once every post and page is
+ * saved, so a code block component (`b4cms.code_blocks`) can read the posts and pages of the import.
  */
 class ContentImportService
 {
@@ -91,25 +92,6 @@ class ContentImportService
     }
 
     /**
-     * Renders the Markdown bodies of the documents, keyed by their slugs.
-     *
-     * @param ContentDocument[] $documents
-     * @throws CommonMarkException If a body cannot be rendered.
-     *
-     * @return string[]
-     */
-    private function getHtmlBySlug(array $documents): array
-    {
-        return array_map(
-            fn (ContentDocument $document): string => $this->markdownRenderer->render(
-                $document->body,
-                $document->tableOfContents,
-            ),
-            $documents,
-        );
-    }
-
-    /**
      * Imports the `*.md` files of the directories; only the types of the given directories are synchronized.
      *
      * A type without a directory keeps its content. Pages are read from the sub-folders too (`help/blog.md` is
@@ -135,10 +117,9 @@ class ContentImportService
             }
 
             $this->assertSlugsAreFree($documents);
-            $html = $this->getHtmlBySlug($documents);
 
             return $this->connection->transaction(
-                fn (): ContentImportResult => $this->persist($types, $documents, $html),
+                fn (): ContentImportResult => $this->persist($types, $documents),
             );
         } finally {
             $this->events->dispatch(app(ContentImported::class));
@@ -190,17 +171,17 @@ class ContentImportService
      * Writes the documents into the database and deletes the gone content of the imported types and the unused tags.
      *
      * The deletions come first: a file moved from one directory to the other keeps its slug, which the unique index
-     * only releases once the old row is deleted.
+     * only releases once the old row is deleted. The HTML comes last, see `persistHtml()`.
      *
      * @phpstan-param array<string, ContentDocument> $documents
+     * @throws CommonMarkException If a body cannot be rendered.
      *
      * @param ContentType[] $types The imported types, keyed by their values.
      * @param ContentDocument[] $documents
-     * @param string[] $html
      *
      * @return ContentImportResult
      */
-    private function persist(array $types, array $documents, array $html): ContentImportResult
+    private function persist(array $types, array $documents): ContentImportResult
     {
         $deleted = [];
 
@@ -208,13 +189,17 @@ class ContentImportService
             $deleted[$value] = $this->deleteAllExcept($type, array_keys($this->getDocumentsOf($type, $documents)));
         }
 
+        $statuses = $this->persistHtml(
+            $documents,
+            array_map($this->contentDocumentPersister->persist(...), $documents),
+        );
         $results = [];
 
         foreach ($types as $value => $type) {
             $counts = ['created' => 0, 'updated' => 0, 'unchanged' => 0];
 
-            foreach ($this->getDocumentsOf($type, $documents) as $slug => $document) {
-                $counts[$this->contentDocumentPersister->persist($document, $html[$slug])]++;
+            foreach (array_keys($this->getDocumentsOf($type, $documents)) as $slug) {
+                $counts[$statuses[$slug]]++;
             }
 
             $results[$value] = app(ImportResult::class, [...$counts, 'deleted' => $deleted[$value]]);
@@ -223,5 +208,33 @@ class ContentImportService
         $this->tagRepository->deleteUnused();
 
         return app(ContentImportResult::class, ['results' => $results]);
+    }
+
+    /**
+     * Renders and stores the HTML of the saved documents and returns their statuses.
+     *
+     * A document whose data was unchanged counts as updated when its HTML changed. It runs once every document is
+     * saved: a code block component may read the other posts and pages, a list of pages the title and description of
+     * each.
+     *
+     * @throws CommonMarkException If a body cannot be rendered.
+     *
+     * @param ContentDocument[] $documents
+     * @param string[] $statuses The statuses of saving their data, keyed by their slugs.
+     *
+     * @phpstan-param array<string, ContentDocument> $documents
+     * @phpstan-param array<string, 'created'|'unchanged'|'updated'> $statuses
+     *
+     * @return array<string, 'created'|'unchanged'|'updated'>
+     */
+    private function persistHtml(array $documents, array $statuses): array
+    {
+        foreach ($documents as $slug => $document) {
+            $html = $this->markdownRenderer->render($document->body, $document->tableOfContents);
+            $isChanged = $this->contentDocumentPersister->persistHtml($document, $html);
+            $statuses[$slug] = $isChanged && $statuses[$slug] === 'unchanged' ? 'updated' : $statuses[$slug];
+        }
+
+        return $statuses;
     }
 }

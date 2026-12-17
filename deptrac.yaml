@@ -142,6 +142,7 @@ deptrac:
             - Exceptions
             - Services
         Services:
+            - Contracts
             - Repositories
             - Models
             - Enums

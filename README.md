@@ -22,6 +22,8 @@ this repository, published on [Packagist](https://packagist.org/packages/b3nl/b4
 - **Routes** `b4CMS\Routing\ContentRoutes` — `all()` registers every feature with one call, one method per feature for a host that wants more control.
 - **Renderer** `b4CMS\Contracts\PageRenderer`, the `BladePageRenderer` and `InertiaPageRenderer` it ships, and
   `b4CMS\Rendering\PageDataSerializer`.
+- **Code blocks** `b4CMS\Contracts\FencedCodeRenderer`, tagged `FencedCodeRenderer::TAG`, and the base classes
+  `b4CMS\Rendering\AbstractFencedCodeRenderer` (one label) and `ViewFencedCodeRenderer` (through a view).
 - **Commands** `b4cms:import` (alias `cms:import`, deprecated), `b4cms:new-post`, `b4cms:new-page`.
 - **Middleware** `b4CMS\Http\Middleware\ImportChangedContent` — opt-in, local auto-import.
 - **Scheduled command** `b4cms:publish-scheduled` (alias `cms:publish-scheduled`, deprecated) — scheduled every minute
@@ -201,6 +203,56 @@ An Inertia host sets `'renderer' => b4CMS\Rendering\InertiaPageRenderer::class`.
 Inertia page `inertia_component_prefix` + the key with its dots as slashes (`pages.show` → `b4cms/pages/show`) and the
 serialized data as props. It needs `inertiajs/inertia-laravel` (v3), which b4CMS only suggests. Any other host (JSON,
 …) implements `PageRenderer` with the serializer and names its class in `renderer`, or binds it in its own provider.
+
+### Code blocks
+
+A host renders the fenced code blocks of a label (```` ```mermaid ````, a callout, a list of pages) itself, with a
+CommonMark renderer that implements `b4CMS\Contracts\FencedCodeRenderer` (CommonMark's `NodeRendererInterface`) and
+is tagged `FencedCodeRenderer::TAG` in a service provider's `register()`. b4CMS adds every tagged renderer to its
+CommonMark environment for `FencedCode`, before the highlighter, in the order they were tagged; the container builds
+them, so they may inject anything. CommonMark asks a renderer for every fenced code block: it returns the HTML of a
+block it renders, stored as it is, unescaped, and null for any other, which goes on to the next renderer and finally
+to the highlighter. Where nothing renders the label (GitHub's file view) it stays a plain code block. A tagged service
+that is no `FencedCodeRenderer` throws `InvalidTaggedServiceException`.
+
+```php
+$this->app->tag([App\Markdown\MermaidRenderer::class], FencedCodeRenderer::TAG);
+```
+
+The abstract `b4CMS\Rendering\AbstractFencedCodeRenderer` makes the check: it renders only the blocks whose first word
+after the fence is its `$label`, through `renderBlock()`, and returns null for everything else. A renderer sets
+`$label` to a string; one whose label is only known at runtime overrides `getLabel(): string` instead.
+
+```php
+final class MermaidRenderer extends AbstractFencedCodeRenderer
+{
+    protected string $label = 'mermaid';
+
+    protected function renderBlock(FencedCode $node, ChildNodeRendererInterface $childRenderer): string
+    {
+        return '<pre class="mermaid">' . e($node->getLiteral()) . '</pre>';
+    }
+}
+```
+
+A renderer that only fills a template extends `b4CMS\Rendering\ViewFencedCodeRenderer` instead: it returns a block's
+Laravel view with its data from `getView()`, so Blade's `{{ }}` escapes the code like any value.
+
+```php
+final class MermaidRenderer extends ViewFencedCodeRenderer
+{
+    protected string $label = 'mermaid';
+
+    protected function getView(FencedCode $node): View
+    {
+        return view('markdown.mermaid', ['code' => $node->getLiteral()]); // <pre class="mermaid">{{ $code }}</pre>
+    }
+}
+```
+
+The renderers run on the import, into the stored `html`: after every imported post and page is saved, so they may read
+them (a list of pages shows their titles and descriptions), but not their `html`, which is rendered in the same step. A
+changed renderer or page it reads shows after the next import.
 
 ### Commands
 
