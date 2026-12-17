@@ -225,7 +225,7 @@ after the fence is its `getLabel()`, through `renderBlock()`, and returns null f
 ```php
 final class MermaidRenderer extends AbstractFencedCodeRenderer
 {
-    public function getLabel(): string
+    protected function getLabel(): string
     {
         return 'mermaid';
     }
@@ -243,7 +243,7 @@ Laravel view with its data from `getView()`, so Blade's `{{ }}` escapes the code
 ```php
 final class MermaidRenderer extends ViewFencedCodeRenderer
 {
-    public function getLabel(): string
+    protected function getLabel(): string
     {
         return 'mermaid';
     }

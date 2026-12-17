@@ -19,7 +19,7 @@ final class PageTitleFencedCodeRenderer extends AbstractFencedCodeRenderer
         // just promotions
     }
 
-    public function getLabel(): string
+    protected function getLabel(): string
     {
         return 'title';
     }

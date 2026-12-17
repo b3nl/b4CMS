@@ -13,7 +13,7 @@ use League\CommonMark\Renderer\ChildNodeRendererInterface;
  */
 final class ShoutingFencedCodeRenderer extends AbstractFencedCodeRenderer
 {
-    public function getLabel(): string
+    protected function getLabel(): string
     {
         return 'shout';
     }

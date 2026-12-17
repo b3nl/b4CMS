@@ -17,7 +17,7 @@ use Stringable;
  */
 abstract class AbstractFencedCodeRenderer implements FencedCodeRenderer
 {
-    abstract public function getLabel(): string;
+    abstract protected function getLabel(): string;
 
     /**
      * Renders a fenced code block of the label; returns null for any other node.

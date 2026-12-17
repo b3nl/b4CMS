@@ -13,7 +13,7 @@ use League\CommonMark\Extension\CommonMark\Node\Block\FencedCode;
  */
 final class LoudViewFencedCodeRenderer extends ViewFencedCodeRenderer
 {
-    public function getLabel(): string
+    protected function getLabel(): string
     {
         return 'loud';
     }
