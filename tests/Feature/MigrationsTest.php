@@ -23,6 +23,7 @@ final class MigrationsTest extends TestCase
             '2026_12_04_000000_create_b4cms_contents_table',
             '2026_12_04_000001_create_b4cms_tags_table',
             '2026_12_04_000002_create_b4cms_post_tag_table',
+            '2026_12_19_000000_add_embedding_to_b4cms_contents_table',
         ], $migrations);
     }
 
@@ -45,7 +46,7 @@ final class MigrationsTest extends TestCase
         self::assertTrue(Schema::hasColumns('b4cms_contents', [
             'id', 'type', 'slug', 'title', 'description', 'author', 'body', 'html', 'featured', 'draft',
             'published_at', 'modified_at', 'reading_minutes', 'og_image', 'canonical_url', 'source_file',
-            'created_at', 'updated_at',
+            'created_at', 'updated_at', 'embedded', 'expanded_page', 'expanded_page_label',
         ]));
         self::assertTrue(Schema::hasColumns('b4cms_tags', ['id', 'name', 'slug', 'created_at', 'updated_at']));
         self::assertTrue(Schema::hasColumns('b4cms_post_tag', ['post_id', 'tag_id']));

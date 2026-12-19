@@ -48,6 +48,31 @@ class PageFactory extends Factory
     }
 
     /**
+     * An embedded page, without a route of its own, whose file lies in the folder.
+     *
+     * @param string $folder
+     *
+     * @return static
+     */
+    public function embedded(string $folder = 'start'): static
+    {
+        return $this->state(['embedded' => true, 'source_file' => "{$folder}/" . fake()->unique()->slug(3) . '.md']);
+    }
+
+    /**
+     * A page that links the page telling its full story.
+     *
+     * @param Page $expandedPage
+     * @param string $label
+     *
+     * @return static
+     */
+    public function expandingTo(Page $expandedPage, string $label = 'Read more'): static
+    {
+        return $this->state(['expanded_page' => $expandedPage->slug, 'expanded_page_label' => $label]);
+    }
+
+    /**
      * A page scheduled for the future, hidden until its publication date.
      *
      * @return static

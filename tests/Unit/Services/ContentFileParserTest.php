@@ -45,6 +45,20 @@ final class ContentFileParserTest extends TestCase
     }
 
     /**
+     * Only one of the expanded page and its label.
+     *
+     * @return array<string, array{array<string, string>}>
+     */
+    public static function provideIncompleteExpandedPages(): array
+    {
+        return [
+            'page without label' => [['expandedPage' => 'about']],
+            'label without page' => [['expandedPageLabel' => 'About']],
+            'page with an empty label' => [['expandedPage' => 'about', 'expandedPageLabel' => ' ']],
+        ];
+    }
+
+    /**
      * Front matter that misses a required field or has a field of the wrong type, and the field the error names.
      *
      * @return array<string, array{array<string, mixed>, string}>
@@ -107,6 +121,36 @@ final class ContentFileParserTest extends TestCase
         $document = $this->contentFileParser->parse(ContentType::POST, self::FILE_NAME, $contents, self::AUTHOR);
 
         self::assertSame("\n", $document->body);
+    }
+
+    public function testParseIgnoresTheEmbeddingOfAPost(): void
+    {
+        $frontMatter = ['embed' => 'not even a boolean', 'expandedPage' => 'about'] + self::getMinimalFrontMatter();
+
+        $document = $this->contentFileParser->parse(
+            ContentType::POST,
+            self::FILE_NAME,
+            $this->getContents($frontMatter),
+            self::AUTHOR,
+        );
+
+        self::assertFalse($document->embedded);
+        self::assertNull($document->expandedPage);
+        self::assertNull($document->expandedPageLabel);
+    }
+
+    public function testParseLeavesAPageUnembeddedByDefault(): void
+    {
+        $document = $this->contentFileParser->parse(
+            ContentType::PAGE,
+            'about.md',
+            $this->getContents(self::getMinimalFrontMatter()),
+            self::AUTHOR,
+        );
+
+        self::assertFalse($document->embedded);
+        self::assertNull($document->expandedPage);
+        self::assertNull($document->expandedPageLabel);
     }
 
     public function testParseNamesANestedPageAfterItsFolders(): void
@@ -199,6 +243,26 @@ final class ContentFileParserTest extends TestCase
         self::assertNull($document->canonicalUrl);
     }
 
+    public function testParseReadsTheEmbeddingOfAPage(): void
+    {
+        $frontMatter = [
+            'embed' => true,
+            'expandedPage' => ' help/occurrences ',
+            'expandedPageLabel' => 'How occurrences work',
+        ] + self::getMinimalFrontMatter();
+
+        $document = $this->contentFileParser->parse(
+            ContentType::PAGE,
+            'start/01-occurrences.md',
+            $this->getContents($frontMatter),
+            self::AUTHOR,
+        );
+
+        self::assertTrue($document->embedded);
+        self::assertSame('help/occurrences', $document->expandedPage);
+        self::assertSame('How occurrences work', $document->expandedPageLabel);
+    }
+
     /**
      * The parser reads the optional `toc` flag.
      *
@@ -237,6 +301,38 @@ final class ContentFileParserTest extends TestCase
             ContentType::POST,
             self::FILE_NAME,
             "---\njust a string\n---\nBody",
+            self::AUTHOR,
+        );
+    }
+
+    public function testParseRejectsAnEmbedFlagThatIsNoBoolean(): void
+    {
+        $this->expectExceptionObject(InvalidContentException::forInvalidField('pages/about.md', 'embed', 'a boolean'));
+
+        $this->contentFileParser->parse(
+            ContentType::PAGE,
+            'about.md',
+            $this->getContents(['embed' => 'yes'] + self::getMinimalFrontMatter()),
+            self::AUTHOR,
+        );
+    }
+
+    /**
+     * The parser rejects a page that sets only one of the expanded page and its label.
+     *
+     * @param string[] $fields
+     *
+     * @return void
+     */
+    #[DataProvider('provideIncompleteExpandedPages')]
+    public function testParseRejectsAnIncompleteExpandedPage(array $fields): void
+    {
+        $this->expectExceptionObject(InvalidContentException::forIncompleteExpandedPage('pages/about.md'));
+
+        $this->contentFileParser->parse(
+            ContentType::PAGE,
+            'about.md',
+            $this->getContents($fields + self::getMinimalFrontMatter()),
             self::AUTHOR,
         );
     }

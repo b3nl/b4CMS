@@ -63,6 +63,15 @@ final class PageControllerTest extends ControllerTestCase
         self::assertNull($this->renderer->getPage());
     }
 
+    public function test_an_embedded_page_is_not_found(): void
+    {
+        $embedded = Page::factory()->embedded()->create(['slug' => 'start/occurrences']);
+
+        $this->get("/{$embedded->slug}")->assertNotFound();
+
+        self::assertNull($this->renderer->getPage());
+    }
+
     public function test_draft_scheduled_and_unknown_pages_are_not_found(): void
     {
         $draft = Page::factory()->draft()->create();

@@ -36,7 +36,7 @@ final class PageResourceTest extends TestCase
         $resolved = PageResource::make($page)->resolve();
 
         self::assertSame(
-            ['slug', 'url', 'title', 'description', 'html', 'published_at', 'modified_at'],
+            ['slug', 'url', 'title', 'description', 'html', 'published_at', 'modified_at', 'expanded_page'],
             array_keys($resolved),
         );
         self::assertSame(url('/help/blog'), $resolved['url']);
@@ -46,6 +46,39 @@ final class PageResourceTest extends TestCase
         self::assertMatchesRegularExpression(
             '/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d[+-]\d\d:\d\d$/',
             $resolved['published_at'],
+        );
+    }
+
+    public function testAPageWhoseExpandedPageIsGoneOrUnlabelledLinksNone(): void
+    {
+        $this->registerFixedRoutes();
+        $expandedPage = Page::factory()->create();
+        $gone = Page::factory()->create(['expanded_page' => 'gone', 'expanded_page_label' => 'Gone']);
+        $unlabelled = Page::factory()->create(['expanded_page' => $expandedPage->slug]);
+
+        self::assertNull(PageResource::make($gone)->resolve()['expanded_page']);
+        self::assertNull(PageResource::make($unlabelled)->resolve()['expanded_page']);
+    }
+
+    public function testAPageWithoutExpandedPageLinksNone(): void
+    {
+        $this->registerFixedRoutes();
+
+        self::assertNull(PageResource::make(Page::factory()->create())->resolve()['expanded_page']);
+    }
+
+    public function testAnEmbeddedPageHasNoUrlButLinksItsExpandedPage(): void
+    {
+        $this->registerFixedRoutes();
+        $expandedPage = Page::factory()->create(['slug' => 'help/occurrences']);
+        $page = Page::factory()->embedded()->expandingTo($expandedPage, 'How occurrences work')->create();
+
+        $resolved = PageResource::make($page)->resolve();
+
+        self::assertNull($resolved['url']);
+        self::assertSame(
+            ['url' => url('/help/occurrences'), 'label' => 'How occurrences work'],
+            $resolved['expanded_page'],
         );
     }
 }

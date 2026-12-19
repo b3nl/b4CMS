@@ -108,6 +108,9 @@ class ContentDocumentPersister
             'published_at' => $document->publishedAt,
             'modified_at' => $document->modifiedAt,
             'source_file' => $document->sourceFile,
+            'embedded' => $document->embedded,
+            'expanded_page' => $document->expandedPage,
+            'expanded_page_label' => $document->expandedPageLabel,
         ]);
         $isChanged = $page->isDirty();
         $page->save();

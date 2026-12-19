@@ -45,6 +45,19 @@ final class PageRepositoryTest extends TestCase
         self::assertNull($this->pageRepository->findBySlug('missing'));
     }
 
+    public function testFindPublishedBySlugIgnoresEmbeddedPagesAndLoadsTheExpandedPage(): void
+    {
+        $expandedPage = Page::factory()->create();
+        $page = Page::factory()->expandingTo($expandedPage)->create();
+        $embedded = Page::factory()->embedded()->create();
+
+        $found = $this->pageRepository->findPublishedBySlug($page->slug);
+
+        self::assertTrue($found?->relationLoaded('expandedPage'));
+        self::assertTrue($found->expandedPage?->is($expandedPage));
+        self::assertNull($this->pageRepository->findPublishedBySlug($embedded->slug));
+    }
+
     public function testFindPublishedBySlugIgnoresUnlistedPagesAndPosts(): void
     {
         $page = Page::factory()->create();
@@ -58,15 +71,48 @@ final class PageRepositoryTest extends TestCase
         self::assertNull($this->pageRepository->findPublishedBySlug($post->slug));
     }
 
+    public function testGetPublishedEmbeddedMatchesAFolderWithLettersBeyondAscii(): void
+    {
+        $page = Page::factory()->embedded('über')->create();
+
+        self::assertSame([$page->id], $this->pageRepository->getPublishedEmbedded('über')->modelKeys());
+    }
+
+    public function testGetPublishedEmbeddedReturnsThePublishedEmbeddedPagesInAndBelowTheFolderByFileName(): void
+    {
+        $expandedPage = Page::factory()->create(['slug' => 'help/about']);
+        Page::factory()->embedded()->create(['slug' => 'c', 'source_file' => 'start/sub/01-c.md']);
+        Page::factory()
+            ->embedded()
+            ->expandingTo($expandedPage)
+            ->create(['slug' => 'a', 'source_file' => 'start/02-a.md']);
+        Page::factory()->embedded()->create(['slug' => 'b', 'source_file' => 'start/01-b.md']);
+        Page::factory()->embedded()->draft()->create(['source_file' => 'start/03-draft.md']);
+        Page::factory()->embedded()->scheduled()->create(['source_file' => 'start/04-scheduled.md']);
+        Page::factory()->create(['slug' => 'start/listed', 'source_file' => 'start/05-listed.md']);
+        Page::factory()->embedded()->create(['source_file' => 'start-page/01-other.md']);
+        Page::factory()->embedded()->create(['source_file' => 'other/start/01-other.md']);
+
+        $pages = $this->pageRepository->getPublishedEmbedded('start');
+
+        self::assertSame(['b', 'a', 'c'], $pages->pluck('slug')->all());
+        self::assertTrue($pages->every(static fn (Page $page): bool => $page->relationLoaded('expandedPage')));
+        self::assertTrue($pages[1]->expandedPage?->is($expandedPage));
+    }
+
     public function testGetPublishedReturnsListedPagesOrderedBySlug(): void
     {
         Page::factory()->create(['slug' => 'zebra']);
         Page::factory()->create(['slug' => 'alpha']);
         Page::factory()->draft()->create(['slug' => 'draft']);
         Page::factory()->scheduled()->create(['slug' => 'scheduled']);
+        Page::factory()->embedded()->create(['slug' => 'embedded']);
         Post::factory()->create(['slug' => 'a-post']);
 
-        self::assertSame(['alpha', 'zebra'], $this->pageRepository->getPublished()->pluck('slug')->all());
+        $pages = $this->pageRepository->getPublished();
+
+        self::assertSame(['alpha', 'zebra'], $pages->pluck('slug')->all());
+        self::assertTrue($pages->every(static fn (Page $page): bool => $page->relationLoaded('expandedPage')));
     }
 
     public function testHasBecomeVisibleBetweenFindsContentCrossingItsTime(): void

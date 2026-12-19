@@ -27,19 +27,56 @@ class PageRepository
         return Page::query()->where('slug', $slug)->first();
     }
 
+    /**
+     * Returns the listed page of the slug, with its expanded page; embedded pages have no route and are never found.
+     *
+     * @param string $slug
+     *
+     * @return Page|null
+     */
     public function findPublishedBySlug(string $slug): ?Page
     {
-        return Page::query()->published()->where('slug', $slug)->first();
+        return Page::query()
+            ->published()
+            ->with('expandedPage')
+            ->where('embedded', false)
+            ->where('slug', $slug)
+            ->first();
     }
 
     /**
-     * Returns every listed page, ordered by slug.
+     * Returns every listed page, ordered by slug, with their expanded pages; embedded pages are not listed.
      *
      * @return Collection<int, Page>
      */
     public function getPublished(): Collection
     {
-        return Page::query()->published()->orderBy('slug')->get();
+        return Page::query()
+            ->published()
+            ->with('expandedPage')
+            ->where('embedded', false)
+            ->orderBy('slug')
+            ->get();
+    }
+
+    /**
+     * Returns the published embedded pages whose file lies in or below the folder, ordered by their file names.
+     *
+     * @param string $folder The folder relative to the pages directory, without outer slashes.
+     *
+     * @return Collection<int, Page>
+     */
+    public function getPublishedEmbedded(string $folder): Collection
+    {
+        $prefix = "{$folder}/";
+
+        return Page::query()
+            ->published()
+            ->with('expandedPage')
+            ->where('embedded', true)
+            ->whereRaw('substr(source_file, 1, ?) = ?', [mb_strlen($prefix), $prefix])
+            ->orderBy('source_file')
+            ->get();
     }
 
     /**

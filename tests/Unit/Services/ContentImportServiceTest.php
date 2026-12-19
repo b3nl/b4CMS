@@ -56,6 +56,21 @@ final class ContentImportServiceTest extends TestCase
         ];
     }
 
+    /**
+     * The front matter of the expanded page `help/about` that is not served, and its description.
+     *
+     * @return array<string, array{array<string, mixed>|null, bool}>
+     */
+    public static function provideUnservedExpandedPages(): array
+    {
+        return [
+            'missing' => [null, false],
+            'draft' => [['draft' => true], false],
+            'embedded' => [['embed' => true], false],
+            'post' => [[], true],
+        ];
+    }
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -393,6 +408,43 @@ final class ContentImportServiceTest extends TestCase
         }
     }
 
+    /**
+     * A page may only expand to a page that is served, and the import then touches nothing.
+     *
+     * @param mixed[]|null $frontMatter The front matter of `help/about` besides the required fields; null: no file.
+     * @param bool $isPost
+     *
+     * @return void
+     */
+    #[DataProvider('provideUnservedExpandedPages')]
+    public function testImportRejectsAnExpandedPageThatIsNotServedWithoutTouchingTheDatabase(
+        ?array $frontMatter,
+        bool $isPost,
+    ): void {
+        $post = Post::factory()->create();
+        $this->writePageFile(
+            'start/01-feature.md',
+            ['embed' => true, 'expandedPage' => 'help/about', 'expandedPageLabel' => 'About'] + $this->getFrontMatter(),
+        );
+
+        if ($frontMatter !== null && $isPost) {
+            $this->writePostFile('about.md', ['slug' => 'help/about'] + $this->getFrontMatter());
+        } elseif ($frontMatter !== null) {
+            $this->writePageFile('help/about.md', $frontMatter + $this->getFrontMatter());
+        }
+
+        $this->expectExceptionObject(
+            InvalidContentException::forUnknownExpandedPage('help/about', 'pages/start/01-feature.md'),
+        );
+
+        try {
+            $this->contentImportService->import(...$this->getContentDirectories());
+        } finally {
+            $this->assertModelExists($post);
+            $this->assertDatabaseCount('b4cms_contents', 1);
+        }
+    }
+
     public function testImportRejectsAnInvalidFileWithoutTouchingTheDatabase(): void
     {
         $post = Post::factory()->create();
@@ -503,6 +555,24 @@ final class ContentImportServiceTest extends TestCase
         self::assertSame('2024-02-03 11:00:00', $post->modified_at?->format('Y-m-d H:i:s'));
         self::assertSame('/images/blog/full.png', $post->og_image);
         self::assertSame('https://example.com/full', $post->canonical_url);
+    }
+
+    public function testImportStoresTheEmbeddingOfAPage(): void
+    {
+        $this->writePageFile('help/about.md', $this->getFrontMatter('About'));
+        $this->writePageFile(
+            'start/01-feature.md',
+            ['embed' => true, 'expandedPage' => 'help/about', 'expandedPageLabel' => 'About us']
+                + $this->getFrontMatter(),
+        );
+
+        $this->contentImportService->import(...$this->getContentDirectories());
+
+        $page = Page::query()->where('slug', 'start/01-feature')->sole();
+        self::assertTrue($page->embedded);
+        self::assertSame('help/about', $page->expanded_page);
+        self::assertSame('About us', $page->expanded_page_label);
+        self::assertFalse(Page::query()->where('slug', 'help/about')->sole()->embedded);
     }
 
     public function testImportStoresTheModificationDateOfAPage(): void

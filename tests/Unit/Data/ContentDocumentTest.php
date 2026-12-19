@@ -52,7 +52,35 @@ final class ContentDocumentTest extends TestCase
             'no slug' => [['slug' => ''], 'A document needs a slug and a title, [post.md] has none.'],
             'no title' => [['title' => ''], 'A document needs a slug and a title, [post.md] has none.'],
             'tag without slug' => [['tags' => ['' => 'Name']], 'A tag of [post.md] has no slug.'],
+            'embedded post' => [['embedded' => true], 'The post [post.md] can be neither embedded nor expanded.'],
+            'expanded post' => [
+                ['expandedPage' => 'about', 'expandedPageLabel' => 'About'],
+                'The post [post.md] can be neither embedded nor expanded.',
+            ],
+            'expanded page without label' => [
+                ['type' => ContentType::PAGE, 'expandedPage' => 'about'],
+                '[post.md] needs both an expanded page and its label, or neither.',
+            ],
+            'label without expanded page' => [
+                ['type' => ContentType::PAGE, 'expandedPageLabel' => 'About'],
+                '[post.md] needs both an expanded page and its label, or neither.',
+            ],
         ];
+    }
+
+    public function testConstructorKeepsTheEmbeddingOfAPage(): void
+    {
+        $document = $this->createDocument([
+            'type' => ContentType::PAGE,
+            'tags' => [],
+            'embedded' => true,
+            'expandedPage' => 'help/about',
+            'expandedPageLabel' => 'About us',
+        ]);
+
+        self::assertTrue($document->embedded);
+        self::assertSame('help/about', $document->expandedPage);
+        self::assertSame('About us', $document->expandedPageLabel);
     }
 
     public function testConstructorKeepsTheValues(): void
@@ -63,6 +91,15 @@ final class ContentDocumentTest extends TestCase
         self::assertTrue($document->tableOfContents);
         self::assertSame(['php' => 'PHP'], $document->tags);
         self::assertSame('post.md', $document->sourceFile);
+    }
+
+    public function testConstructorLeavesADocumentUnembeddedByDefault(): void
+    {
+        $document = $this->createDocument();
+
+        self::assertFalse($document->embedded);
+        self::assertNull($document->expandedPage);
+        self::assertNull($document->expandedPageLabel);
     }
 
     /**

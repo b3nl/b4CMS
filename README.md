@@ -1,4 +1,4 @@
-_Last reviewed: 2026-12-15_
+_Last reviewed: 2026-12-19_
 
 # b4CMS
 
@@ -17,13 +17,15 @@ this repository, published on [Packagist](https://packagist.org/packages/b3nl/b4
 - **Provider** `b4CMS\B4CMSServiceProvider` — auto-discovered; it merges and publishes the config, publishes the
   migrations, registers the commands and binds the renderer `b4cms.renderer` names.
 - **Config** `config/b4cms.php` — see [Configuration](#configuration).
-- **Migrations** one per table — `b4cms_contents`, `b4cms_tags`, `b4cms_post_tag`, in that order — published, never
-  auto-loaded.
+- **Migrations** one per table — `b4cms_contents`, `b4cms_tags`, `b4cms_post_tag`, in that order — plus
+  `add_embedding_to_b4cms_contents` (0.4); published, never auto-loaded.
 - **Routes** `b4CMS\Routing\ContentRoutes` — `all()` registers every feature with one call, one method per feature for a host that wants more control.
 - **Renderer** `b4CMS\Contracts\PageRenderer`, the `BladePageRenderer` and `InertiaPageRenderer` it ships, and
   `b4CMS\Rendering\PageDataSerializer`.
 - **Code blocks** `b4CMS\Contracts\FencedCodeRenderer`, tagged `FencedCodeRenderer::TAG`, and the base classes
   `b4CMS\Rendering\AbstractFencedCodeRenderer` (one label) and `ViewFencedCodeRenderer` (through a view).
+- **Embedded pages** `PageService::getEmbeddedPages(b4CMS\Data\EmbeddedPageQuery)` — see
+  [Embedded pages](#embedded-pages).
 - **Commands** `b4cms:import` (alias `cms:import`, deprecated), `b4cms:new-post`, `b4cms:new-page`.
 - **Middleware** `b4CMS\Http\Middleware\ImportChangedContent` — opt-in, local auto-import.
 - **Scheduled command** `b4cms:publish-scheduled` (alias `cms:publish-scheduled`, deprecated) — scheduled every minute
@@ -98,10 +100,13 @@ tags: ["AI", "Backlog Management"]  # posts only; a tag's URL is its lodash keba
 author: "Name"                      # posts only; default config author
 ogImage: /images/blog/custom.png    # posts only; default: a generated image
 canonicalURL: https://…             # posts only; default: the post URL
+embed: true                         # pages only: no route, loaded into the host's own pages (see Embedded pages)
+expandedPage: help/occurrences      # pages only: the slug of the page that tells the full story
+expandedPageLabel: "How it works"   # pages only: the label of its link; required together with expandedPage
 ---
 ```
 
-Pages ignore the post-only keys. A slug that clashes with a post, a page or a fixed route (or whose first folder is
+Pages ignore the post-only keys, posts the page-only ones. A slug that clashes with a post, a page or a fixed route (or whose first folder is
 one) fails the import, which then changes nothing. Bare YouTube URLs on a line of their own become a
 `youtube-nocookie.com` player; links outside `internal_hosts` get `rel="noopener"`; images under `public/` get
 `loading="lazy"` and their size.
@@ -253,6 +258,25 @@ final class MermaidRenderer extends ViewFencedCodeRenderer
 The renderers run on the import, into the stored `html`: after every imported post and page is saved, so they may read
 them (a list of pages shows their titles and descriptions), but not their `html`, which is rendered in the same step. A
 changed renderer or page it reads shows after the next import.
+
+### Embedded pages
+
+A page with `embed: true` is content for one of the host's own pages — a section of a landing page, a teaser — not a
+page of its own: it has no route (its slug answers 404), and the sitemap, the page lists and `findPublishedBySlug()`
+leave it out. Its `draft` and `pubDatetime` apply as for every page, and its slug stays unique.
+
+```php
+$sections = $pageService->getEmbeddedPages(new EmbeddedPageQuery('start'));
+```
+
+`PageService::getEmbeddedPages()` returns the published embedded pages whose file lies in or below the query's folder
+(relative to `pages_path`, without outer slashes), **ordered by their file names**: `start/01-occurrences.md` before
+`start/02-webhooks.md`. A fixed `slug` in the front matter keeps a page's identity when a rename reorders it.
+
+`expandedPage` and `expandedPageLabel` work on every page: the page links the one that tells its full story. The
+import fails when only one of them is set, or when `expandedPage` names no page that is served (none, a post, a draft
+or an embedded page). `PageResource` serializes the link as `expanded_page: {url, label}` (null without one) and an
+embedded page's `url` as null.
 
 ### Commands
 
