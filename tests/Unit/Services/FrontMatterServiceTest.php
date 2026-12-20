@@ -8,12 +8,32 @@ use b4CMS\Contracts\FrontMatterTransformer;
 use b4CMS\Exceptions\InvalidTaggedServiceException;
 use b4CMS\Models\{Page, Post};
 use b4CMS\Services\FrontMatterService;
-use b4CMS\Tests\Fakes\{CountingFrontMatterTransformer, UppercasingFrontMatterTransformer};
+use b4CMS\Tests\Fakes\{
+    CountingFrontMatterTransformer,
+    SeriesFrontMatterTransformer,
+    UppercasingFrontMatterTransformer,
+};
 use b4CMS\Tests\TestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 use stdClass;
 
 final class FrontMatterServiceTest extends TestCase
 {
+    /**
+     * Front matter with any of the transformer's keys, and what the transformer makes of it.
+     *
+     * @return array<string, array{array<string, mixed>}>
+     */
+    public static function provideFrontMatterWithAKeyOfTheTransformer(): array
+    {
+        return [
+            'first key' => [['series' => 'Launch']],
+            'second key' => [['part' => 2]],
+            'both keys' => [['series' => 'Launch', 'part' => 2]],
+            'a key without a value' => [['part' => null]],
+        ];
+    }
+
     public function testGetFrontMatterRejectsATaggedServiceThatIsNoTransformer(): void
     {
         app()->tag([stdClass::class], FrontMatterTransformer::TAG);
@@ -39,7 +59,26 @@ final class FrontMatterServiceTest extends TestCase
         self::assertSame(['teaser' => 'More'], app(FrontMatterService::class)->getFrontMatter($page));
     }
 
-    public function testGetFrontMatterRunsTheTaggedTransformersInTheirOrder(): void
+    /**
+     * A transformer with keys runs on front matter that has any of them.
+     *
+     * @param mixed[] $frontMatter
+     *
+     * @return void
+     */
+    #[DataProvider('provideFrontMatterWithAKeyOfTheTransformer')]
+    public function testGetFrontMatterRunsATransformerOnFrontMatterWithOneOfItsKeys(array $frontMatter): void
+    {
+        app()->tag([SeriesFrontMatterTransformer::class], FrontMatterTransformer::TAG);
+        $post = app(Post::class, ['attributes' => ['front_matter' => $frontMatter]]);
+
+        self::assertSame(
+            [...$frontMatter, 'shapedAsSeries' => true],
+            app(FrontMatterService::class)->getFrontMatter($post),
+        );
+    }
+
+    public function testGetFrontMatterRunsTransformersWithoutKeysOnEveryFrontMatterInTheirOrder(): void
     {
         app()->tag(
             [UppercasingFrontMatterTransformer::class, CountingFrontMatterTransformer::class],
@@ -51,5 +90,13 @@ final class FrontMatterServiceTest extends TestCase
             ['series' => 'LAUNCH', 'part' => 2, 'uppercased' => true, 'received' => ['series', 'part', 'uppercased']],
             app(FrontMatterService::class)->getFrontMatter($post),
         );
+    }
+
+    public function testGetFrontMatterSkipsATransformerWhenNoneOfItsKeysIsThere(): void
+    {
+        app()->tag([SeriesFrontMatterTransformer::class], FrontMatterTransformer::TAG);
+        $post = app(Post::class, ['attributes' => ['front_matter' => ['teaser' => 'More']]]);
+
+        self::assertSame(['teaser' => 'More'], app(FrontMatterService::class)->getFrontMatter($post));
     }
 }

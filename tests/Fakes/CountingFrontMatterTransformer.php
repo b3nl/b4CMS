@@ -11,6 +11,11 @@ use b4CMS\Contracts\FrontMatterTransformer;
  */
 final class CountingFrontMatterTransformer implements FrontMatterTransformer
 {
+    public function getKeys(): array
+    {
+        return [];
+    }
+
     public function transform(array $frontMatter): array
     {
         return [...$frontMatter, 'received' => array_keys($frontMatter)];

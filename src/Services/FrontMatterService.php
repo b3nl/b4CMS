@@ -14,7 +14,9 @@ use b4CMS\Models\{Page, Post};
 class FrontMatterService
 {
     /**
-     * Returns the front matter of the post or page after every tagged transformer, in the order they were tagged.
+     * Returns the front matter of the post or page after the tagged transformers, in the order they were tagged.
+     *
+     * A transformer with keys runs only when the front matter (as the transformers before it left it) has one of them.
      *
      * Content imported before b4CMS kept the front matter has none until the next import: an empty array.
      *
@@ -37,9 +39,29 @@ class FrontMatterService
                 );
             }
 
-            $frontMatter = $transformer->transform($frontMatter);
+            if ($this->isTransformedBy($transformer, $frontMatter)) {
+                $frontMatter = $transformer->transform($frontMatter);
+            }
         }
 
         return $frontMatter;
+    }
+
+    /**
+     * Whether the transformer names no keys, or one of its keys is in the front matter.
+     *
+     * @phpstan-param array<array-key, mixed> $frontMatter
+     *
+     * @param FrontMatterTransformer $transformer
+     * @param mixed[] $frontMatter
+     *
+     * @return bool
+     */
+    private function isTransformedBy(FrontMatterTransformer $transformer, array $frontMatter): bool
+    {
+        $keys = $transformer->getKeys();
+
+        return count($keys) === 0
+            || array_any($keys, static fn (string $key): bool => array_key_exists($key, $frontMatter));
     }
 }

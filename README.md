@@ -287,8 +287,9 @@ ISO 8601 strings in UTC) and b4CMS never reads it. `PageResource` and `PostResou
 
 Only the host knows what its keys mean, so it shapes them when a post or page is served: a service that implements
 `b4CMS\Contracts\FrontMatterTransformer` and is tagged `FrontMatterTransformer::TAG` in a service provider's
-`register()`. `transform(array $frontMatter): array` gets the stored front matter (or what the transformer tagged
-before it returned) and returns what is served, which must encode as JSON. The container builds the transformers, so
+`register()`. `getKeys()` names the keys it shapes: it runs only on front matter that has one of them, or on every
+front matter when the list is empty. `transform(array $frontMatter): array` gets the whole front matter (the stored
+one, or what the transformer tagged before it returned) and returns what is served, which must encode as JSON. The container builds the transformers, so
 they may inject anything; a tagged service that is no transformer throws `InvalidTaggedServiceException`.
 
 ```php
@@ -298,9 +299,14 @@ final class ExpandedPageTransformer implements FrontMatterTransformer
     {
     }
 
+    public function getKeys(): array
+    {
+        return ['expandedPage'];
+    }
+
     public function transform(array $frontMatter): array
     {
-        $page = is_string($frontMatter['expandedPage'] ?? null)
+        $page = is_string($frontMatter['expandedPage'])
             ? $this->pages->findPublishedBySlug($frontMatter['expandedPage'])
             : null;
 

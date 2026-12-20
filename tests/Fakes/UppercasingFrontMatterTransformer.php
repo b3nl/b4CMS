@@ -11,6 +11,11 @@ use b4CMS\Contracts\FrontMatterTransformer;
  */
 final class UppercasingFrontMatterTransformer implements FrontMatterTransformer
 {
+    public function getKeys(): array
+    {
+        return [];
+    }
+
     public function transform(array $frontMatter): array
     {
         foreach ($frontMatter as $key => $value) {
