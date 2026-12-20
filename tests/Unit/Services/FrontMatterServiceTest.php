@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace b4CMS\Tests\Unit\Services;
 
 use b4CMS\Contracts\FrontMatterTransformer;
-use b4CMS\Exceptions\InvalidTaggedServiceException;
 use b4CMS\Services\FrontMatterService;
 use b4CMS\Tests\Fakes\{
     CountingFrontMatterTransformer,
@@ -15,6 +14,7 @@ use b4CMS\Tests\Fakes\{
 use b4CMS\Tests\TestCase;
 use PHPUnit\Framework\Attributes\DataProvider;
 use stdClass;
+use TypeError;
 
 final class FrontMatterServiceTest extends TestCase
 {
@@ -33,24 +33,20 @@ final class FrontMatterServiceTest extends TestCase
         ];
     }
 
+    public function testTheServiceRejectsATaggedServiceThatIsNoTransformer(): void
+    {
+        app()->tag([stdClass::class], FrontMatterTransformer::TAG);
+
+        $this->expectException(TypeError::class);
+
+        app(FrontMatterService::class);
+    }
+
     public function testTransformFrontMatterKeepsTheFrontMatterWithoutTransformers(): void
     {
         $frontMatter = ['teaser' => 'More'];
 
         self::assertSame(['teaser' => 'More'], app(FrontMatterService::class)->transformFrontMatter($frontMatter));
-    }
-
-    public function testTransformFrontMatterRejectsATaggedServiceThatIsNoTransformer(): void
-    {
-        app()->tag([stdClass::class], FrontMatterTransformer::TAG);
-
-        $this->expectExceptionObject(InvalidTaggedServiceException::forTag(
-            FrontMatterTransformer::TAG,
-            stdClass::class,
-            FrontMatterTransformer::class,
-        ));
-
-        app(FrontMatterService::class)->transformFrontMatter([]);
     }
 
     /**

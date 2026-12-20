@@ -122,6 +122,7 @@ deptrac:
             - Events
             - Listeners
             - Rendering
+            - Services
         Rendering:
             - Contracts
             - Exceptions

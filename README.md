@@ -291,7 +291,8 @@ Only the host knows what its keys mean, so it may shape them when a file is impo
 `register()`. `getKeys()` names the keys it shapes: it runs only on front matter that has one of them, or on every
 front matter when the list is empty. `transform(array $frontMatter): array` gets the whole front matter (the file's,
 or what the transformer tagged before it returned) and returns what is stored, which must encode as JSON. The
-container builds the transformers; a tagged service that is no transformer throws `InvalidTaggedServiceException`.
+container builds the tagged transformers and hands them into `FrontMatterService`'s variadic constructor; a tagged
+service that is no transformer fails with a `TypeError` when the service is built.
 Every import parses every file, so a changed transformer reaches the stored front matter with the next import.
 
 What depends on the request or on other content — a URL, whether a linked page is published — does not belong in the

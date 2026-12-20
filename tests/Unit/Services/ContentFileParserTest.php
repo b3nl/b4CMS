@@ -383,7 +383,7 @@ final class ContentFileParserTest extends TestCase
         $frontMatter = ['teaser' => 'more', 'releasedAt' => new DateTimeImmutable('2024-01-02T10:00:00Z')]
             + self::getMinimalFrontMatter();
 
-        $document = $this->contentFileParser->parse(
+        $document = app(ContentFileParser::class)->parse(
             ContentType::PAGE,
             self::FILE_NAME,
             $this->getContents($frontMatter),

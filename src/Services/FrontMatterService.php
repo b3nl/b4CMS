@@ -5,13 +5,24 @@ declare(strict_types=1);
 namespace b4CMS\Services;
 
 use b4CMS\Contracts\FrontMatterTransformer;
-use b4CMS\Exceptions\InvalidTaggedServiceException;
 
 /**
  * Shapes the host's own front matter of an imported file through the host's tagged `FrontMatterTransformer`s.
  */
 class FrontMatterService
 {
+    /**
+     * The host's transformers, in the order they were tagged.
+     *
+     * @var FrontMatterTransformer[]
+     */
+    private readonly array $transformers;
+
+    public function __construct(FrontMatterTransformer ...$transformers)
+    {
+        $this->transformers = $transformers;
+    }
+
     /**
      * Whether the transformer names no keys, or one of its keys is in the front matter.
      *
@@ -39,21 +50,11 @@ class FrontMatterService
      *
      * @phpstan-param array<array-key, mixed> $frontMatter
      *
-     * @throws InvalidTaggedServiceException When a tagged service is no `FrontMatterTransformer`.
-     *
      * @return array<array-key, mixed>
      */
     public function transformFrontMatter(array $frontMatter): array
     {
-        foreach (app()->tagged(FrontMatterTransformer::TAG) as $transformer) {
-            if (!($transformer instanceof FrontMatterTransformer)) {
-                throw InvalidTaggedServiceException::forTag(
-                    FrontMatterTransformer::TAG,
-                    get_debug_type($transformer),
-                    FrontMatterTransformer::class,
-                );
-            }
-
+        foreach ($this->transformers as $transformer) {
             if ($this->isTransformedBy($transformer, $frontMatter)) {
                 $frontMatter = $transformer->transform($frontMatter);
             }
