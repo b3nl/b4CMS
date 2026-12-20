@@ -6,7 +6,7 @@ namespace b4CMS\Tests\Unit\Http\Resources;
 
 use b4CMS\Http\Resources\{PostResource, PostResourceFactory, TagResourceFactory};
 use b4CMS\Models\{Post, Tag};
-use b4CMS\Services\{ContentUrlService, FrontMatterService};
+use b4CMS\Services\ContentUrlService;
 use b4CMS\Tests\Concerns\RegistersFixedRoutes;
 use b4CMS\Tests\TestCase;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -34,20 +34,16 @@ final class PostResourceFactoryTest extends TestCase
         $urls = Mockery::mock(ContentUrlService::class);
         $urls->allows('getPostUrl')->with($post)->andReturn('https://example.com/from-the-factory');
         $urls->allows('getPostOgImageUrl')->with($post)->andReturn(null);
-        $frontMatter = Mockery::mock(FrontMatterService::class);
-        $frontMatter->allows('getFrontMatter')->with($post)->andReturn(['from' => 'the factory']);
         $tagUrls = Mockery::mock(ContentUrlService::class);
         $tagUrls->allows('getTagUrl')->andReturn('https://example.com/tag-from-the-factory');
         $tags = app(TagResourceFactory::class, ['contentUrlService' => $tagUrls]);
 
         $resolved = app(PostResourceFactory::class, [
             'contentUrlService' => $urls,
-            'frontMatterService' => $frontMatter,
             'tagResourceFactory' => $tags,
         ])->make($post)->resolve();
 
         self::assertSame('https://example.com/from-the-factory', $resolved['url']);
-        self::assertSame(['from' => 'the factory'], $resolved['front_matter']);
         self::assertSame(
             [['name' => 'PHP', 'slug' => 'php', 'url' => 'https://example.com/tag-from-the-factory']],
             $resolved['tags'],

@@ -4,11 +4,9 @@ declare(strict_types=1);
 
 namespace b4CMS\Tests\Unit\Http\Resources;
 
-use b4CMS\Contracts\FrontMatterTransformer;
 use b4CMS\Http\Resources\PostResourceFactory;
 use b4CMS\Models\{Post, Tag};
 use b4CMS\Tests\Concerns\RegistersFixedRoutes;
-use b4CMS\Tests\Fakes\UppercasingFrontMatterTransformer;
 use b4CMS\Tests\TestCase;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 
@@ -16,6 +14,14 @@ final class PostResourceTest extends TestCase
 {
     use RefreshDatabase;
     use RegistersFixedRoutes;
+
+    public function testAPostImportedBeforeItsFrontMatterWasKeptServesNone(): void
+    {
+        $this->registerFixedRoutes();
+        $post = Post::factory()->create(['front_matter' => null]);
+
+        self::assertSame([], app(PostResourceFactory::class)->make($post)->resolve()['front_matter']);
+    }
 
     public function testAPostResolvesToExactlyItsPublicKeys(): void
     {
@@ -58,17 +64,5 @@ final class PostResourceTest extends TestCase
         self::assertStringEndsWith('.png', $resolved['og_image']);
         self::assertNull($resolved['modified_at']);
         self::assertSame([], $resolved['tags']);
-    }
-
-    public function testThePostsFrontMatterIsServedAsTheHostsTransformersShapeIt(): void
-    {
-        $this->registerFixedRoutes();
-        app()->tag([UppercasingFrontMatterTransformer::class], FrontMatterTransformer::TAG);
-        $post = Post::factory()->create(['front_matter' => ['series' => 'launch']]);
-
-        self::assertSame(
-            ['series' => 'LAUNCH', 'uppercased' => true],
-            app(PostResourceFactory::class)->make($post)->resolve()['front_matter'],
-        );
     }
 }

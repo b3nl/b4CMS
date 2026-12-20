@@ -22,8 +22,9 @@ this repository, published on [Packagist](https://packagist.org/packages/b3nl/b4
 - **Routes** `b4CMS\Routing\ContentRoutes` — `all()` registers every feature with one call, one method per feature for a host that wants more control.
 - **Renderer** `b4CMS\Contracts\PageRenderer`, the `BladePageRenderer` and `InertiaPageRenderer` it ships, and
   `b4CMS\Rendering\PageDataSerializer`.
-- **Front matter** the host's own keys, served as `front_matter` through the host's tagged
-  `b4CMS\Contracts\FrontMatterTransformer`s — see [Front matter of the host](#front-matter-of-the-host).
+- **Front matter** the host's own keys, shaped on import by the host's tagged
+  `b4CMS\Contracts\FrontMatterTransformer`s and served as `front_matter` — see
+  [Front matter of the host](#front-matter-of-the-host).
 - **Resources** `PageResource`, `PostResource`, `TagResource`, built by `PageResourceFactory`, `PostResourceFactory`,
   `TagResourceFactory` (`b4CMS\Http\Resources`), which hand in the services.
 - **Code blocks** `b4CMS\Contracts\FencedCodeRenderer`, tagged `FencedCodeRenderer::TAG`, and the base classes
@@ -282,23 +283,24 @@ $sections = $pageService->getEmbeddedPages(new EmbeddedPageQuery('start'));
 
 b4CMS reserves the keys it reads (`ContentFileParser::RESERVED_KEYS`: `title`, `description`, `pubDatetime`, `slug`,
 `modDatetime`, `draft`, `toc`, `embed`, `featured`, `tags`, `author`, `ogImage`, `canonicalURL`). Every other key of a
-post or page is the host's own: the import keeps it as it is in the `front_matter` column (dates, at any depth, as
-ISO 8601 strings in UTC) and b4CMS never reads it. `PageResource` and `PostResource` serve it as `front_matter`.
+post or page is the host's own: the import stores it in the `front_matter` column (dates, at any depth, as ISO 8601
+strings in UTC) and b4CMS never reads it. `PageResource` and `PostResource` serve it as `front_matter`, as stored.
 
-Only the host knows what its keys mean, so it shapes them when a post or page is served: a service that implements
+Only the host knows what its keys mean, so it may shape them when a file is imported: a service that implements
 `b4CMS\Contracts\FrontMatterTransformer` and is tagged `FrontMatterTransformer::TAG` in a service provider's
 `register()`. `getKeys()` names the keys it shapes: it runs only on front matter that has one of them, or on every
-front matter when the list is empty. `transform(array $frontMatter): array` gets the whole front matter (the stored
-one, or what the transformer tagged before it returned) and returns what is served, which must encode as JSON. The container builds the transformers, so
-they may inject anything; a tagged service that is no transformer throws `InvalidTaggedServiceException`.
+front matter when the list is empty. `transform(array $frontMatter): array` gets the whole front matter (the file's,
+or what the transformer tagged before it returned) and returns what is stored, which must encode as JSON. The
+container builds the transformers; a tagged service that is no transformer throws `InvalidTaggedServiceException`.
+Every import parses every file, so a changed transformer reaches the stored front matter with the next import.
+
+What depends on the request or on other content — a URL, whether a linked page is published — does not belong in the
+stored front matter: the page or widget that renders the data resolves it, e.g. with `PageRepository` and
+`ContentUrlService`.
 
 ```php
 final class ExpandedPageTransformer implements FrontMatterTransformer
 {
-    public function __construct(private PageRepository $pages, private ContentUrlService $urls)
-    {
-    }
-
     public function getKeys(): array
     {
         return ['expandedPage'];
@@ -306,11 +308,13 @@ final class ExpandedPageTransformer implements FrontMatterTransformer
 
     public function transform(array $frontMatter): array
     {
-        $page = is_string($frontMatter['expandedPage'])
-            ? $this->pages->findPublishedBySlug($frontMatter['expandedPage'])
-            : null;
+        ['expandedPage' => $slug, 'expandedPageLabel' => $label] = $frontMatter + ['expandedPageLabel' => null];
+        unset($frontMatter['expandedPageLabel']);
 
-        return [...$frontMatter, 'expandedPage' => $page === null ? null : $this->urls->getPageUrl($page)];
+        return [
+            ...$frontMatter,
+            'expandedPage' => is_string($slug) && is_string($label) ? ['slug' => $slug, 'label' => $label] : null,
+        ];
     }
 }
 
@@ -320,8 +324,8 @@ $this->app->tag([ExpandedPageTransformer::class], FrontMatterTransformer::TAG);
 ### Resources
 
 `PageDataSerializer` builds the resources through `PageResourceFactory`, `PostResourceFactory` and
-`TagResourceFactory`, which hand `ContentUrlService` and `FrontMatterService` into them; a host that serializes posts
-or pages itself does the same: `$pageResourceFactory->make($page)` or `->collection($pages)`.
+`TagResourceFactory`, which hand `ContentUrlService` (and the post's tag factory) into them; a host that serializes
+posts or pages itself does the same: `$pageResourceFactory->make($page)` or `->collection($pages)`.
 
 ### Commands
 

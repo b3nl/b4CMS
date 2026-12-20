@@ -57,13 +57,10 @@ class ContentFileParser
         'toc',
     ];
 
-    /**
-     * Creates the parser.
-     *
-     * @param SlugService $slugService
-     */
-    public function __construct(private readonly SlugService $slugService)
-    {
+    public function __construct(
+        private readonly FrontMatterService $frontMatterService,
+        private readonly SlugService $slugService,
+    ) {
         // just promotions
     }
 
@@ -93,7 +90,9 @@ class ContentFileParser
     }
 
     /**
-     * Returns the host's own front matter: every key b4CMS does not reserve, its dates (at any depth) as ISO 8601.
+     * Returns the host's own front matter, as the host's tagged transformers shape it.
+     *
+     * That is every key b4CMS does not reserve, its dates (at any depth) as ISO 8601.
      *
      * @param mixed[] $frontMatter
      *
@@ -101,7 +100,9 @@ class ContentFileParser
      */
     private function getHostFrontMatter(array $frontMatter): array
     {
-        return $this->toJsonSafe(array_diff_key($frontMatter, array_flip(self::RESERVED_KEYS)));
+        return $this->frontMatterService->transformFrontMatter(
+            $this->toJsonSafe(array_diff_key($frontMatter, array_flip(self::RESERVED_KEYS))),
+        );
     }
 
     /**

@@ -4,11 +4,9 @@ declare(strict_types=1);
 
 namespace b4CMS\Tests\Unit\Http\Resources;
 
-use b4CMS\Contracts\FrontMatterTransformer;
 use b4CMS\Http\Resources\PageResourceFactory;
 use b4CMS\Models\Page;
 use b4CMS\Tests\Concerns\RegistersFixedRoutes;
-use b4CMS\Tests\Fakes\UppercasingFrontMatterTransformer;
 use b4CMS\Tests\TestCase;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 
@@ -27,6 +25,14 @@ final class PageResourceTest extends TestCase
     private function resolve(Page $page): array
     {
         return app(PageResourceFactory::class)->make($page)->resolve();
+    }
+
+    public function testAPageImportedBeforeItsFrontMatterWasKeptServesNone(): void
+    {
+        $this->registerFixedRoutes();
+        $page = Page::factory()->create(['front_matter' => null]);
+
+        self::assertSame([], $this->resolve($page)['front_matter']);
     }
 
     public function testAPageNeverModifiedHasNoModificationDate(): void
@@ -70,14 +76,5 @@ final class PageResourceTest extends TestCase
         $this->registerFixedRoutes();
 
         self::assertNull($this->resolve(Page::factory()->embedded()->create())['url']);
-    }
-
-    public function testThePagesFrontMatterIsServedAsTheHostsTransformersShapeIt(): void
-    {
-        $this->registerFixedRoutes();
-        app()->tag([UppercasingFrontMatterTransformer::class], FrontMatterTransformer::TAG);
-        $page = Page::factory()->create(['front_matter' => ['teaser' => 'more']]);
-
-        self::assertSame(['teaser' => 'MORE', 'uppercased' => true], $this->resolve($page)['front_matter']);
     }
 }

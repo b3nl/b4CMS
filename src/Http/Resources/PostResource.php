@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace b4CMS\Http\Resources;
 
 use b4CMS\Models\Post;
-use b4CMS\Services\{ContentUrlService, FrontMatterService};
+use b4CMS\Services\ContentUrlService;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -21,7 +21,6 @@ class PostResource extends JsonResource
     public function __construct(
         Post $resource,
         private readonly ContentUrlService $contentUrlService,
-        private readonly FrontMatterService $frontMatterService,
         private readonly TagResourceFactory $tagResourceFactory,
     ) {
         parent::__construct($resource);
@@ -31,7 +30,7 @@ class PostResource extends JsonResource
      * The public fields of the post, its dates as ISO 8601 strings; `html` is the trusted, pre-rendered content.
      *
      * `og_image` is the resolved image URL: the one the front matter names, else the generated one (null if none).
-     * `front_matter` is the host's own front matter, as its transformers shape it.
+     * `front_matter` is the host's own front matter as the import stored it (empty before an import stored any).
      *
      * @param Request $request
      *
@@ -71,7 +70,7 @@ class PostResource extends JsonResource
             'featured' => $post->featured,
             'og_image' => $this->contentUrlService->getPostOgImageUrl($post),
             'tags' => $this->tagResourceFactory->collection($post->tags)->resolve(),
-            'front_matter' => $this->frontMatterService->getFrontMatter($post),
+            'front_matter' => $post->front_matter ?? [],
         ];
     }
 }

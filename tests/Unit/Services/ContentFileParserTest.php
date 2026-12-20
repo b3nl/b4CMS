@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace b4CMS\Tests\Unit\Services;
 
+use b4CMS\Contracts\FrontMatterTransformer;
 use b4CMS\Enums\ContentType;
 use b4CMS\Exceptions\InvalidContentException;
 use b4CMS\Services\ContentFileParser;
+use b4CMS\Tests\Fakes\{CountingFrontMatterTransformer, UppercasingFrontMatterTransformer};
 use b4CMS\Tests\TestCase;
 use Carbon\CarbonImmutable;
 use DateTimeImmutable;
@@ -369,6 +371,33 @@ final class ContentFileParserTest extends TestCase
             self::FILE_NAME,
             "---\ntitle: [unclosed\n---\nBody",
             self::AUTHOR,
+        );
+    }
+
+    public function testParseShapesTheHostsFrontMatterWithTheTaggedTransformers(): void
+    {
+        app()->tag(
+            [UppercasingFrontMatterTransformer::class, CountingFrontMatterTransformer::class],
+            FrontMatterTransformer::TAG,
+        );
+        $frontMatter = ['teaser' => 'more', 'releasedAt' => new DateTimeImmutable('2024-01-02T10:00:00Z')]
+            + self::getMinimalFrontMatter();
+
+        $document = $this->contentFileParser->parse(
+            ContentType::PAGE,
+            self::FILE_NAME,
+            $this->getContents($frontMatter),
+            self::AUTHOR,
+        );
+
+        self::assertSame(
+            [
+                'teaser' => 'MORE',
+                'releasedAt' => '2024-01-02T10:00:00+00:00',
+                'uppercased' => true,
+                'received' => ['teaser', 'releasedAt', 'uppercased'],
+            ],
+            $document->frontMatter,
         );
     }
 

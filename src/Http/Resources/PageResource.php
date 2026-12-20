@@ -5,14 +5,14 @@ declare(strict_types=1);
 namespace b4CMS\Http\Resources;
 
 use b4CMS\Models\Page;
-use b4CMS\Services\{ContentUrlService, FrontMatterService};
+use b4CMS\Services\ContentUrlService;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
 /**
  * A page as plain data for JSON renderers; its Markdown source and storage columns stay out.
  *
- * Built by `PageResourceFactory`, which hands in the services.
+ * Built by `PageResourceFactory`, which hands in the URL service.
  *
  * @mixin Page
  */
@@ -21,7 +21,6 @@ class PageResource extends JsonResource
     public function __construct(
         Page $resource,
         private readonly ContentUrlService $contentUrlService,
-        private readonly FrontMatterService $frontMatterService,
     ) {
         parent::__construct($resource);
     }
@@ -29,8 +28,8 @@ class PageResource extends JsonResource
     /**
      * The public fields of the page, its dates as ISO 8601 strings; `html` is the trusted, pre-rendered content.
      *
-     * An embedded page has no route, so no `url`. `front_matter` is the host's own front matter, as its transformers
-     * shape it.
+     * An embedded page has no route, so no `url`. `front_matter` is the host's own front matter as the import stored
+     * it (empty before an import stored any).
      *
      * @param Request $request
      *
@@ -58,7 +57,7 @@ class PageResource extends JsonResource
             'html' => $page->html,
             'published_at' => $page->published_at->toIso8601String(),
             'modified_at' => $page->modified_at?->toIso8601String(),
-            'front_matter' => $this->frontMatterService->getFrontMatter($page),
+            'front_matter' => $page->front_matter ?? [],
         ];
     }
 }

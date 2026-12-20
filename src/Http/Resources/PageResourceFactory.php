@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace b4CMS\Http\Resources;
 
 use b4CMS\Models\Page;
-use b4CMS\Services\{ContentUrlService, FrontMatterService};
+use b4CMS\Services\ContentUrlService;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 
 /**
@@ -15,7 +15,6 @@ class PageResourceFactory
 {
     public function __construct(
         private readonly ContentUrlService $contentUrlService,
-        private readonly FrontMatterService $frontMatterService,
     ) {
         // just promotions
     }
@@ -45,7 +44,6 @@ class PageResourceFactory
         return app(PageResource::class, [
             'resource' => $page,
             'contentUrlService' => $this->contentUrlService,
-            'frontMatterService' => $this->frontMatterService,
         ]);
     }
 }
