@@ -20,16 +20,12 @@ final class PageTest extends TestCase
         self::assertSame(ContentType::PAGE, Page::factory()->create()->refresh()->type);
     }
 
-    public function testExpandedPageIsThePageOfTheSlug(): void
+    public function testFrontMatterIsStoredAsAnArray(): void
     {
-        $expandedPage = Page::factory()->create(['slug' => 'help/about']);
-        Post::factory()->create(['slug' => 'help-about']);
-        $page = Page::factory()->embedded()->expandingTo($expandedPage, 'About us')->create();
+        $page = Page::factory()->embedded()->create(['front_matter' => ['teaser' => ['label' => 'More']]]);
 
-        self::assertTrue($page->expandedPage?->is($expandedPage));
-        self::assertTrue($page->embedded);
-        self::assertSame('About us', $page->expanded_page_label);
-        self::assertNull(Page::factory()->create()->expandedPage);
+        self::assertTrue($page->refresh()->embedded);
+        self::assertSame(['teaser' => ['label' => 'More']], $page->front_matter);
     }
 
     public function testItIsContentOfTheTypePage(): void

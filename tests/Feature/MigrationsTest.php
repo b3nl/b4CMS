@@ -46,7 +46,7 @@ final class MigrationsTest extends TestCase
         self::assertTrue(Schema::hasColumns('b4cms_contents', [
             'id', 'type', 'slug', 'title', 'description', 'author', 'body', 'html', 'featured', 'draft',
             'published_at', 'modified_at', 'reading_minutes', 'og_image', 'canonical_url', 'source_file',
-            'created_at', 'updated_at', 'embedded', 'expanded_page', 'expanded_page_label',
+            'created_at', 'updated_at', 'embedded', 'front_matter',
         ]));
         self::assertTrue(Schema::hasColumns('b4cms_tags', ['id', 'name', 'slug', 'created_at', 'updated_at']));
         self::assertTrue(Schema::hasColumns('b4cms_post_tag', ['post_id', 'tag_id']));

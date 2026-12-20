@@ -109,8 +109,7 @@ class ContentDocumentPersister
             'modified_at' => $document->modifiedAt,
             'source_file' => $document->sourceFile,
             'embedded' => $document->embedded,
-            'expanded_page' => $document->expandedPage,
-            'expanded_page_label' => $document->expandedPageLabel,
+            'front_matter' => $document->frontMatter,
         ]);
         $isChanged = $page->isDirty();
         $page->save();
@@ -148,6 +147,7 @@ class ContentDocumentPersister
             'og_image' => $document->ogImage,
             'canonical_url' => $document->canonicalUrl,
             'source_file' => $document->sourceFile,
+            'front_matter' => $document->frontMatter,
         ]);
         $isChanged = $post->isDirty();
         $post->save();

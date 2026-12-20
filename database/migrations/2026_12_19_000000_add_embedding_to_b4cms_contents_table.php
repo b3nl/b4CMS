@@ -16,7 +16,7 @@ return new class extends Migration
         }
 
         Schema::table('b4cms_contents', function (Blueprint $table): void {
-            $table->dropColumn(['embedded', 'expanded_page', 'expanded_page_label']);
+            $table->dropColumn(['embedded', 'front_matter']);
         });
     }
 
@@ -24,8 +24,7 @@ return new class extends Migration
     {
         Schema::table('b4cms_contents', function (Blueprint $table): void {
             $table->boolean('embedded')->default(false);
-            $table->string('expanded_page')->nullable();
-            $table->string('expanded_page_label')->nullable();
+            $table->json('front_matter')->nullable();
         });
     }
 };

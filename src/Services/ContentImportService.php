@@ -41,37 +41,6 @@ class ContentImportService
     }
 
     /**
-     * Throws if a page expands to a page that is not served: none of the import, a post, a draft or an embedded page.
-     *
-     * @param ContentDocument[] $documents
-     * @phpstan-param array<string, ContentDocument> $documents
-     * @throws InvalidContentException If an expanded page is not served.
-     *
-     * @return void
-     */
-    private function assertExpandedPagesAreServed(array $documents): void
-    {
-        foreach ($documents as $document) {
-            if ($document->expandedPage === null) {
-                continue;
-            }
-
-            $expandedPage = $documents[$document->expandedPage] ?? null;
-
-            if (
-                $expandedPage?->type !== ContentType::PAGE
-                || $expandedPage->draft
-                || $expandedPage->embedded
-            ) {
-                throw InvalidContentException::forUnknownExpandedPage(
-                    $document->expandedPage,
-                    $document->type->getQualifiedFileName($document->sourceFile),
-                );
-            }
-        }
-    }
-
-    /**
      * Throws if a slug, or the first folder of a nested one, is taken by a fixed route.
      *
      * @param ContentDocument[] $documents
@@ -131,8 +100,7 @@ class ContentImportService
      *
      * @throws CommonMarkException If a body cannot be rendered.
      * @throws ContentDirectoryNotFoundException If a directory does not exist.
-     * @throws InvalidContentException If a file is invalid, two files share a slug, a slug is reserved or a page
-     *     expands to a page that is not served.
+     * @throws InvalidContentException If a file is invalid, two files share a slug or a slug is reserved.
      * @throws Throwable If the transaction fails.
      *
      * @return ContentImportResult
@@ -149,7 +117,6 @@ class ContentImportService
             }
 
             $this->assertSlugsAreFree($documents);
-            $this->assertExpandedPagesAreServed($documents);
 
             return $this->connection->transaction(
                 fn (): ContentImportResult => $this->persist($types, $documents),

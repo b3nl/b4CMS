@@ -60,19 +60,6 @@ class PageFactory extends Factory
     }
 
     /**
-     * A page that links the page telling its full story.
-     *
-     * @param Page $expandedPage
-     * @param string $label
-     *
-     * @return static
-     */
-    public function expandingTo(Page $expandedPage, string $label = 'Read more'): static
-    {
-        return $this->state(['expanded_page' => $expandedPage->slug, 'expanded_page_label' => $label]);
-    }
-
-    /**
      * A page scheduled for the future, hidden until its publication date.
      *
      * @return static

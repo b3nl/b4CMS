@@ -67,14 +67,6 @@ final class ExceptionMessagesTest extends TestCase
             InvalidContentException::forReservedSlug('tags', 'tags.md')->getMessage(),
         );
         self::assertSame(
-            'The file [a.md] needs both [expandedPage] and [expandedPageLabel] in its front matter, or neither.',
-            InvalidContentException::forIncompleteExpandedPage('a.md')->getMessage(),
-        );
-        self::assertSame(
-            'The expanded page [about] of [a.md] is no page that is served: none, a draft or an embedded one.',
-            InvalidContentException::forUnknownExpandedPage('about', 'a.md')->getMessage(),
-        );
-        self::assertSame(
             'The front matter of the file [a.md] is no valid YAML mapping: broken',
             InvalidContentException::forUnreadableFrontMatter('a.md', 'broken')->getMessage(),
         );

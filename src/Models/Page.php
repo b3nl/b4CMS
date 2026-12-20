@@ -11,15 +11,12 @@ use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Attributes\{Fillable, Table, UseFactory};
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
  * A static page (imprint, privacy policy, …) imported from its Markdown file under `resources/content/pages/`.
  *
  * It is served at its slug and listed in the sitemap only, never with the posts; its file is the source of truth. An
  * embedded page is neither: the host loads it into one of its own pages (`PageService::getEmbeddedPages()`).
- *
- * @property-read Page|null $expandedPage
  *
  * @property int $id
  * @property ContentType $type
@@ -34,8 +31,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property CarbonImmutable|null $modified_at
  * @property string $source_file
  * @property bool $embedded
- * @property string|null $expanded_page
- * @property string|null $expanded_page_label
+ * @property array<array-key, mixed>|null $front_matter The host's own front matter (null until the next import).
  * @property CarbonImmutable|null $created_at
  * @property CarbonImmutable|null $updated_at
  */
@@ -51,8 +47,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
     'modified_at',
     'source_file',
     'embedded',
-    'expanded_page',
-    'expanded_page_label',
+    'front_matter',
 ])]
 #[Table('b4cms_contents')]
 #[UseFactory(PageFactory::class)]
@@ -73,19 +68,10 @@ class Page extends Model
         return [
             'draft' => 'boolean',
             'embedded' => 'boolean',
+            'front_matter' => 'array',
             'modified_at' => 'immutable_datetime',
             'published_at' => 'immutable_datetime',
             'type' => ContentType::class,
         ];
-    }
-
-    /**
-     * The page that tells the full story of this one, by the slug in `expanded_page`.
-     *
-     * @return BelongsTo<Page, $this>
-     */
-    public function expandedPage(): BelongsTo
-    {
-        return $this->belongsTo(self::class, 'expanded_page', 'slug');
     }
 }

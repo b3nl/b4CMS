@@ -16,8 +16,9 @@ final readonly class ContentDocument
     /**
      * Creates the document and rejects the states a post cannot have.
      *
-     * @throws InvalidArgumentException If the slug or the title is empty, a tag is keyed by an empty slug, a post is
-     *     embedded or expands to a page, or only one of the expanded page and its label is set.
+     * @phpstan-param array<array-key, mixed> $frontMatter
+     * @throws InvalidArgumentException If the slug or the title is empty, a tag is keyed by an empty slug or a post is
+     *     embedded.
      *
      * @param ContentType $type Whether the file is a post or a page.
      * @param string $slug
@@ -35,8 +36,7 @@ final readonly class ContentDocument
      * @param string $body The Markdown body.
      * @param string $sourceFile The file name relative to the content directory.
      * @param bool $embedded Whether the page is only embedded into the host's own pages, without a route of its own.
-     * @param string|null $expandedPage The slug of the page that tells the full story, linked from this one.
-     * @param string|null $expandedPageLabel The label of the link to the expanded page.
+     * @param mixed[] $frontMatter The host's own front matter: every key b4CMS does not reserve, as JSON-safe values.
      */
     public function __construct(
         public ContentType $type,
@@ -55,8 +55,7 @@ final readonly class ContentDocument
         public string $body,
         public string $sourceFile,
         public bool $embedded = false,
-        public ?string $expandedPage = null,
-        public ?string $expandedPageLabel = null,
+        public array $frontMatter = [],
     ) {
         if ($slug === '' || $title === '') {
             throw new InvalidArgumentException("A document needs a slug and a title, [{$sourceFile}] has none.");
@@ -66,14 +65,8 @@ final readonly class ContentDocument
             throw new InvalidArgumentException("A tag of [{$sourceFile}] has no slug.");
         }
 
-        if ($type === ContentType::POST && ($embedded || $expandedPage !== null)) {
-            throw new InvalidArgumentException("The post [{$sourceFile}] can be neither embedded nor expanded.");
-        }
-
-        if (($expandedPage === null) !== ($expandedPageLabel === null)) {
-            throw new InvalidArgumentException(
-                "[{$sourceFile}] needs both an expanded page and its label, or neither.",
-            );
+        if ($type === ContentType::POST && $embedded) {
+            throw new InvalidArgumentException("The post [{$sourceFile}] cannot be embedded.");
         }
     }
 }

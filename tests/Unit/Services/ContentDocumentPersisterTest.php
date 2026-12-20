@@ -111,19 +111,26 @@ final class ContentDocumentPersisterTest extends TestCase
         self::assertGreaterThan(1, Post::query()->sole()->reading_minutes);
     }
 
-    public function testPersistStoresTheEmbeddingOfAPage(): void
+    public function testPersistStoresTheEmbeddingAndTheFrontMatterOfAPage(): void
     {
         $this->contentDocumentPersister->persist($this->createDocument(ContentType::PAGE, [
             'featured' => false,
             'tags' => [],
             'embedded' => true,
-            'expandedPage' => 'help/about',
-            'expandedPageLabel' => 'About us',
+            'frontMatter' => ['teaser' => 'More'],
         ]));
 
         $page = Page::query()->sole();
         self::assertTrue($page->embedded);
-        self::assertSame('help/about', $page->expanded_page);
-        self::assertSame('About us', $page->expanded_page_label);
+        self::assertSame(['teaser' => 'More'], $page->front_matter);
+    }
+
+    public function testPersistStoresTheFrontMatterOfAPost(): void
+    {
+        $this->contentDocumentPersister->persist($this->createDocument(ContentType::POST, [
+            'frontMatter' => ['series' => ['name' => 'Launch', 'part' => 2]],
+        ]));
+
+        self::assertSame(['series' => ['name' => 'Launch', 'part' => 2]], Post::query()->sole()->front_matter);
     }
 }

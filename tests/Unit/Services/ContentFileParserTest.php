@@ -45,20 +45,6 @@ final class ContentFileParserTest extends TestCase
     }
 
     /**
-     * Only one of the expanded page and its label.
-     *
-     * @return array<string, array{array<string, string>}>
-     */
-    public static function provideIncompleteExpandedPages(): array
-    {
-        return [
-            'page without label' => [['expandedPage' => 'about']],
-            'label without page' => [['expandedPageLabel' => 'About']],
-            'page with an empty label' => [['expandedPage' => 'about', 'expandedPageLabel' => ' ']],
-        ];
-    }
-
-    /**
      * Front matter that misses a required field or has a field of the wrong type, and the field the error names.
      *
      * @return array<string, array{array<string, mixed>, string}>
@@ -123,9 +109,9 @@ final class ContentFileParserTest extends TestCase
         self::assertSame("\n", $document->body);
     }
 
-    public function testParseIgnoresTheEmbeddingOfAPost(): void
+    public function testParseIgnoresTheEmbedFlagOfAPost(): void
     {
-        $frontMatter = ['embed' => 'not even a boolean', 'expandedPage' => 'about'] + self::getMinimalFrontMatter();
+        $frontMatter = ['embed' => 'not even a boolean'] + self::getMinimalFrontMatter();
 
         $document = $this->contentFileParser->parse(
             ContentType::POST,
@@ -135,8 +121,49 @@ final class ContentFileParserTest extends TestCase
         );
 
         self::assertFalse($document->embedded);
-        self::assertNull($document->expandedPage);
-        self::assertNull($document->expandedPageLabel);
+    }
+
+    public function testParseKeepsTheFrontMatterOfAPostNextToItsReservedKeys(): void
+    {
+        $frontMatter = ['series' => 'Launch', 'author' => 'Jane Doe', 'ogImage' => '/og.png']
+            + self::getMinimalFrontMatter();
+
+        $document = $this->contentFileParser->parse(
+            ContentType::POST,
+            self::FILE_NAME,
+            $this->getContents($frontMatter),
+            self::AUTHOR,
+        );
+
+        self::assertSame(['series' => 'Launch'], $document->frontMatter);
+        self::assertSame('Jane Doe', $document->author);
+    }
+
+    public function testParseKeepsTheHostsFrontMatterWithoutTheReservedKeys(): void
+    {
+        $frontMatter = [
+            'expandedPage' => 'help/occurrences',
+            'teaser' => ['label' => 'More', 'since' => new DateTimeImmutable('2024-03-04T05:06:07+02:00')],
+            'releasedAt' => new DateTimeImmutable('2024-01-02T10:00:00Z'),
+            'order' => 3,
+            'tags' => ['ignored on a page'],
+            'featured' => true,
+            'embed' => true,
+        ] + self::getMinimalFrontMatter();
+
+        $document = $this->contentFileParser->parse(
+            ContentType::PAGE,
+            'start/01-occurrences.md',
+            $this->getContents($frontMatter),
+            self::AUTHOR,
+        );
+
+        self::assertSame([
+            'expandedPage' => 'help/occurrences',
+            'teaser' => ['label' => 'More', 'since' => '2024-03-04T03:06:07+00:00'],
+            'releasedAt' => '2024-01-02T10:00:00+00:00',
+            'order' => 3,
+        ], $document->frontMatter);
     }
 
     public function testParseLeavesAPageUnembeddedByDefault(): void
@@ -149,8 +176,6 @@ final class ContentFileParserTest extends TestCase
         );
 
         self::assertFalse($document->embedded);
-        self::assertNull($document->expandedPage);
-        self::assertNull($document->expandedPageLabel);
     }
 
     public function testParseNamesANestedPageAfterItsFolders(): void
@@ -245,22 +270,15 @@ final class ContentFileParserTest extends TestCase
 
     public function testParseReadsTheEmbeddingOfAPage(): void
     {
-        $frontMatter = [
-            'embed' => true,
-            'expandedPage' => ' help/occurrences ',
-            'expandedPageLabel' => 'How occurrences work',
-        ] + self::getMinimalFrontMatter();
-
         $document = $this->contentFileParser->parse(
             ContentType::PAGE,
             'start/01-occurrences.md',
-            $this->getContents($frontMatter),
+            $this->getContents(['embed' => true] + self::getMinimalFrontMatter()),
             self::AUTHOR,
         );
 
         self::assertTrue($document->embedded);
-        self::assertSame('help/occurrences', $document->expandedPage);
-        self::assertSame('How occurrences work', $document->expandedPageLabel);
+        self::assertSame([], $document->frontMatter);
     }
 
     /**
@@ -313,26 +331,6 @@ final class ContentFileParserTest extends TestCase
             ContentType::PAGE,
             'about.md',
             $this->getContents(['embed' => 'yes'] + self::getMinimalFrontMatter()),
-            self::AUTHOR,
-        );
-    }
-
-    /**
-     * The parser rejects a page that sets only one of the expanded page and its label.
-     *
-     * @param string[] $fields
-     *
-     * @return void
-     */
-    #[DataProvider('provideIncompleteExpandedPages')]
-    public function testParseRejectsAnIncompleteExpandedPage(array $fields): void
-    {
-        $this->expectExceptionObject(InvalidContentException::forIncompleteExpandedPage('pages/about.md'));
-
-        $this->contentFileParser->parse(
-            ContentType::PAGE,
-            'about.md',
-            $this->getContents($fields + self::getMinimalFrontMatter()),
             self::AUTHOR,
         );
     }

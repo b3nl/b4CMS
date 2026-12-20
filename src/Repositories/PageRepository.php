@@ -28,7 +28,7 @@ class PageRepository
     }
 
     /**
-     * Returns the listed page of the slug, with its expanded page; embedded pages have no route and are never found.
+     * Returns the listed page of the slug; embedded pages have no route and are never found.
      *
      * @param string $slug
      *
@@ -38,14 +38,13 @@ class PageRepository
     {
         return Page::query()
             ->published()
-            ->with('expandedPage')
             ->where('embedded', false)
             ->where('slug', $slug)
             ->first();
     }
 
     /**
-     * Returns every listed page, ordered by slug, with their expanded pages; embedded pages are not listed.
+     * Returns every listed page, ordered by slug; embedded pages are not listed.
      *
      * @return Collection<int, Page>
      */
@@ -53,7 +52,6 @@ class PageRepository
     {
         return Page::query()
             ->published()
-            ->with('expandedPage')
             ->where('embedded', false)
             ->orderBy('slug')
             ->get();
@@ -72,7 +70,6 @@ class PageRepository
 
         return Page::query()
             ->published()
-            ->with('expandedPage')
             ->where('embedded', true)
             ->whereRaw('substr(source_file, 1, ?) = ?', [mb_strlen($prefix), $prefix])
             ->orderBy('source_file')

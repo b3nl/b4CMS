@@ -18,10 +18,14 @@ this repository, published on [Packagist](https://packagist.org/packages/b3nl/b4
   migrations, registers the commands and binds the renderer `b4cms.renderer` names.
 - **Config** `config/b4cms.php` — see [Configuration](#configuration).
 - **Migrations** one per table — `b4cms_contents`, `b4cms_tags`, `b4cms_post_tag`, in that order — plus
-  `add_embedding_to_b4cms_contents` (0.4); published, never auto-loaded.
+  `add_embedding_to_b4cms_contents` (0.4: `embedded`, `front_matter`); published, never auto-loaded.
 - **Routes** `b4CMS\Routing\ContentRoutes` — `all()` registers every feature with one call, one method per feature for a host that wants more control.
 - **Renderer** `b4CMS\Contracts\PageRenderer`, the `BladePageRenderer` and `InertiaPageRenderer` it ships, and
   `b4CMS\Rendering\PageDataSerializer`.
+- **Front matter** the host's own keys, served as `front_matter` through the host's tagged
+  `b4CMS\Contracts\FrontMatterTransformer`s — see [Front matter of the host](#front-matter-of-the-host).
+- **Resources** `PageResource`, `PostResource`, `TagResource`, built by `PageResourceFactory`, `PostResourceFactory`,
+  `TagResourceFactory` (`b4CMS\Http\Resources`), which hand in the services.
 - **Code blocks** `b4CMS\Contracts\FencedCodeRenderer`, tagged `FencedCodeRenderer::TAG`, and the base classes
   `b4CMS\Rendering\AbstractFencedCodeRenderer` (one label) and `ViewFencedCodeRenderer` (through a view).
 - **Embedded pages** `PageService::getEmbeddedPages(b4CMS\Data\EmbeddedPageQuery)` — see
@@ -101,8 +105,7 @@ author: "Name"                      # posts only; default config author
 ogImage: /images/blog/custom.png    # posts only; default: a generated image
 canonicalURL: https://…             # posts only; default: the post URL
 embed: true                         # pages only: no route, loaded into the host's own pages (see Embedded pages)
-expandedPage: help/occurrences      # pages only: the slug of the page that tells the full story
-expandedPageLabel: "How it works"   # pages only: the label of its link; required together with expandedPage
+teaser: "Anything else"             # every other key is the host's own (see Front matter of the host)
 ---
 ```
 
@@ -273,10 +276,46 @@ $sections = $pageService->getEmbeddedPages(new EmbeddedPageQuery('start'));
 (relative to `pages_path`, without outer slashes), **ordered by their file names**: `start/01-occurrences.md` before
 `start/02-webhooks.md`. A fixed `slug` in the front matter keeps a page's identity when a rename reorders it.
 
-`expandedPage` and `expandedPageLabel` work on every page: the page links the one that tells its full story. The
-import fails when only one of them is set, or when `expandedPage` names no page that is served (none, a post, a draft
-or an embedded page). `PageResource` serializes the link as `expanded_page: {url, label}` (null without one) and an
-embedded page's `url` as null.
+`PageResource` serializes an embedded page's `url` as null.
+
+### Front matter of the host
+
+b4CMS reserves the keys it reads (`ContentFileParser::RESERVED_KEYS`: `title`, `description`, `pubDatetime`, `slug`,
+`modDatetime`, `draft`, `toc`, `embed`, `featured`, `tags`, `author`, `ogImage`, `canonicalURL`). Every other key of a
+post or page is the host's own: the import keeps it as it is in the `front_matter` column (dates, at any depth, as
+ISO 8601 strings in UTC) and b4CMS never reads it. `PageResource` and `PostResource` serve it as `front_matter`.
+
+Only the host knows what its keys mean, so it shapes them when a post or page is served: a service that implements
+`b4CMS\Contracts\FrontMatterTransformer` and is tagged `FrontMatterTransformer::TAG` in a service provider's
+`register()`. `transform(array $frontMatter): array` gets the stored front matter (or what the transformer tagged
+before it returned) and returns what is served, which must encode as JSON. The container builds the transformers, so
+they may inject anything; a tagged service that is no transformer throws `InvalidTaggedServiceException`.
+
+```php
+final class ExpandedPageTransformer implements FrontMatterTransformer
+{
+    public function __construct(private PageRepository $pages, private ContentUrlService $urls)
+    {
+    }
+
+    public function transform(array $frontMatter): array
+    {
+        $page = is_string($frontMatter['expandedPage'] ?? null)
+            ? $this->pages->findPublishedBySlug($frontMatter['expandedPage'])
+            : null;
+
+        return [...$frontMatter, 'expandedPage' => $page === null ? null : $this->urls->getPageUrl($page)];
+    }
+}
+
+$this->app->tag([ExpandedPageTransformer::class], FrontMatterTransformer::TAG);
+```
+
+### Resources
+
+`PageDataSerializer` builds the resources through `PageResourceFactory`, `PostResourceFactory` and
+`TagResourceFactory`, which hand `ContentUrlService` and `FrontMatterService` into them; a host that serializes posts
+or pages itself does the same: `$pageResourceFactory->make($page)` or `->collection($pages)`.
 
 ### Commands
 

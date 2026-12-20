@@ -20,8 +20,11 @@ use Throwable;
  * The front matter keeps the field names of the former Astro blog: `title`, `description`, `pubDatetime`, and the
  * optional `slug`, `author`, `modDatetime`, `featured`, `draft`, `tags`, `ogImage` and `canonicalURL` — plus `toc`,
  * which renders the post with a table of contents. A page reads `title`, `description`, `pubDatetime`, `slug`,
- * `modDatetime`, `draft` and `toc`, plus the page-only `embed`, `expandedPage` and `expandedPageLabel`: its author is
- * the default one and it has no tags, no `featured` flag, no `ogImage` and no `canonicalURL`.
+ * `modDatetime`, `draft` and `toc`, plus the page-only `embed`: its author is the default one and it has no tags, no
+ * `featured` flag, no `ogImage` and no `canonicalURL`.
+ *
+ * Every other key is the host's own front matter: kept as it is, for posts and pages alike, with dates as ISO 8601
+ * strings. b4CMS never reads it; the host's `FrontMatterTransformer`s shape it when a post or page is served.
  */
 class ContentFileParser
 {
@@ -34,6 +37,25 @@ class ContentFileParser
      * Splits a file into its front matter block and its body.
      */
     private const string FRONT_MATTER_PATTERN = '/\A---\R(?<frontMatter>.*?)\R---(?:\R(?<body>.*))?\z/s';
+
+    /**
+     * The front matter keys b4CMS reads itself, for either type; a host's front matter cannot use them.
+     */
+    public const array RESERVED_KEYS = [
+        'author',
+        'canonicalURL',
+        'description',
+        'draft',
+        'embed',
+        'featured',
+        'modDatetime',
+        'ogImage',
+        'pubDatetime',
+        'slug',
+        'tags',
+        'title',
+        'toc',
+    ];
 
     /**
      * Creates the parser.
@@ -68,6 +90,18 @@ class ContentFileParser
         }
 
         return $frontMatter;
+    }
+
+    /**
+     * Returns the host's own front matter: every key b4CMS does not reserve, its dates (at any depth) as ISO 8601.
+     *
+     * @param mixed[] $frontMatter
+     *
+     * @return array<array-key, mixed>
+     */
+    private function getHostFrontMatter(array $frontMatter): array
+    {
+        return $this->toJsonSafe(array_diff_key($frontMatter, array_flip(self::RESERVED_KEYS)));
     }
 
     /**
@@ -123,33 +157,6 @@ class ContentFileParser
         $value = trim((string) $value);
 
         return $value === '' ? null : $value;
-    }
-
-    /**
-     * Reads the page-only fields: whether the page is embedded, and the page it expands to with the link's label.
-     *
-     * @throws InvalidContentException If a field has the wrong type, or only one of `expandedPage` and
-     *     `expandedPageLabel` is set.
-     *
-     * @param string $fileName
-     * @param mixed[] $frontMatter
-     *
-     * @return array{embedded: bool, expandedPage: string|null, expandedPageLabel: string|null}
-     */
-    private function getPageFields(string $fileName, array $frontMatter): array
-    {
-        $expandedPage = $this->getOptionalString($fileName, $frontMatter, 'expandedPage');
-        $expandedPageLabel = $this->getOptionalString($fileName, $frontMatter, 'expandedPageLabel');
-
-        if (($expandedPage === null) !== ($expandedPageLabel === null)) {
-            throw InvalidContentException::forIncompleteExpandedPage($fileName);
-        }
-
-        return [
-            'embedded' => $this->isFlagSet($fileName, $frontMatter, 'embed'),
-            'expandedPage' => $expandedPage,
-            'expandedPageLabel' => $expandedPageLabel,
-        ];
     }
 
     /**
@@ -291,7 +298,26 @@ class ContentFileParser
             'canonicalUrl' => $isPost ? $this->getOptionalString($fileName, $frontMatter, 'canonicalURL') : null,
             'body' => trim($matches['body'] ?? '') . "\n",
             'sourceFile' => $sourceFile,
-            ...($isPost ? [] : $this->getPageFields($fileName, $frontMatter)),
+            'embedded' => !$isPost && $this->isFlagSet($fileName, $frontMatter, 'embed'),
+            'frontMatter' => $this->getHostFrontMatter($frontMatter),
         ]);
+    }
+
+    /**
+     * Turns the dates of a YAML value into ISO 8601 strings in UTC, at any depth; every other value stays.
+     *
+     * @param mixed[] $values
+     *
+     * @return array<array-key, mixed>
+     */
+    private function toJsonSafe(array $values): array
+    {
+        array_walk_recursive($values, static function (mixed &$value): void {
+            if ($value instanceof DateTimeInterface) {
+                $value = CarbonImmutable::instance($value)->utc()->toIso8601String();
+            }
+        });
+
+        return $values;
     }
 }
