@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace b4CMS\Tests\Unit\Http\Resources;
 
-use b4CMS\Http\Resources\TagResource;
+use b4CMS\Http\Resources\TagResourceFactory;
 use b4CMS\Models\Tag;
 use b4CMS\Tests\Concerns\RegistersFixedRoutes;
 use b4CMS\Tests\TestCase;
@@ -21,7 +21,7 @@ final class TagResourceTest extends TestCase
 
         self::assertSame(
             ['name' => 'PHP Tips', 'slug' => 'php-tips', 'url' => url('/tags/php-tips')],
-            TagResource::make($tag)->resolve(),
+            app(TagResourceFactory::class)->make($tag)->resolve(),
         );
     }
 
@@ -29,7 +29,10 @@ final class TagResourceTest extends TestCase
     {
         $tag = app(Tag::class, ['attributes' => ['name' => 'PHP', 'slug' => 'php']]);
 
-        self::assertSame(['name' => 'PHP', 'slug' => 'php', 'url' => null], TagResource::make($tag)->resolve());
+        self::assertSame(
+            ['name' => 'PHP', 'slug' => 'php', 'url' => null],
+            app(TagResourceFactory::class)->make($tag)->resolve(),
+        );
     }
 
     public function testTheTagUrlFollowsTheRouteNamePrefix(): void
@@ -40,6 +43,6 @@ final class TagResourceTest extends TestCase
         $router->getRoutes()->refreshNameLookups();
         $tag = app(Tag::class, ['attributes' => ['name' => 'A', 'slug' => 'a']]);
 
-        self::assertSame(url('/t/a'), TagResource::make($tag)->resolve()['url']);
+        self::assertSame(url('/t/a'), app(TagResourceFactory::class)->make($tag)->resolve()['url']);
     }
 }

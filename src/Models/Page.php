@@ -15,7 +15,8 @@ use Illuminate\Database\Eloquent\Model;
 /**
  * A static page (imprint, privacy policy, …) imported from its Markdown file under `resources/content/pages/`.
  *
- * It is served at its slug and listed in the sitemap only, never with the posts; its file is the source of truth.
+ * It is served at its slug and listed in the sitemap only, never with the posts; its file is the source of truth. An
+ * embedded page is neither: the host loads it into one of its own pages (`PageService::getEmbeddedPages()`).
  *
  * @property int $id
  * @property ContentType $type
@@ -29,6 +30,8 @@ use Illuminate\Database\Eloquent\Model;
  * @property CarbonImmutable $published_at
  * @property CarbonImmutable|null $modified_at
  * @property string $source_file
+ * @property bool $embedded
+ * @property array<array-key, mixed>|null $front_matter The host's own front matter (null until the next import).
  * @property CarbonImmutable|null $created_at
  * @property CarbonImmutable|null $updated_at
  */
@@ -43,6 +46,8 @@ use Illuminate\Database\Eloquent\Model;
     'published_at',
     'modified_at',
     'source_file',
+    'embedded',
+    'front_matter',
 ])]
 #[Table('b4cms_contents')]
 #[UseFactory(PageFactory::class)]
@@ -62,6 +67,8 @@ class Page extends Model
     {
         return [
             'draft' => 'boolean',
+            'embedded' => 'boolean',
+            'front_matter' => 'array',
             'modified_at' => 'immutable_datetime',
             'published_at' => 'immutable_datetime',
             'type' => ContentType::class,

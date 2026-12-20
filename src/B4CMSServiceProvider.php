@@ -5,10 +5,11 @@ declare(strict_types=1);
 namespace b4CMS;
 
 use b4CMS\Console\Commands\{ImportContentCommand, NewPageCommand, NewPostCommand, PublishScheduledContentCommand};
-use b4CMS\Contracts\PageRenderer;
+use b4CMS\Contracts\{FrontMatterTransformer, PageRenderer};
 use b4CMS\Events\ContentImported;
 use b4CMS\Listeners\ClearResponseCache;
 use b4CMS\Rendering\PageRendererResolver;
+use b4CMS\Services\FrontMatterService;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Contracts\Events\Dispatcher;
 use Illuminate\Support\ServiceProvider;
@@ -59,6 +60,9 @@ final class B4CMSServiceProvider extends ServiceProvider
             PageRenderer::class,
             static fn (): PageRenderer => app(PageRendererResolver::class)->resolve(),
         );
+        $this->app->when(FrontMatterService::class)
+            ->needs(FrontMatterTransformer::class)
+            ->giveTagged(FrontMatterTransformer::TAG);
         $this->callAfterResolving(
             Schedule::class,
             static fn (Schedule $schedule) => $schedule->command('b4cms:publish-scheduled')->everyMinute(),

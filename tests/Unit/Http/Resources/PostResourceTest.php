@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace b4CMS\Tests\Unit\Http\Resources;
 
-use b4CMS\Http\Resources\PostResource;
+use b4CMS\Http\Resources\PostResourceFactory;
 use b4CMS\Models\{Post, Tag};
 use b4CMS\Tests\Concerns\RegistersFixedRoutes;
 use b4CMS\Tests\TestCase;
@@ -15,6 +15,14 @@ final class PostResourceTest extends TestCase
     use RefreshDatabase;
     use RegistersFixedRoutes;
 
+    public function testAPostImportedBeforeItsFrontMatterWasKeptServesNone(): void
+    {
+        $this->registerFixedRoutes();
+        $post = Post::factory()->create(['front_matter' => null]);
+
+        self::assertSame([], app(PostResourceFactory::class)->make($post)->resolve()['front_matter']);
+    }
+
     public function testAPostResolvesToExactlyItsPublicKeys(): void
     {
         $this->registerFixedRoutes();
@@ -24,14 +32,15 @@ final class PostResourceTest extends TestCase
             'og_image' => 'https://example.com/i.png',
             'published_at' => '2026-01-02 03:04:05',
             'modified_at' => '2026-02-03 04:05:06',
+            'front_matter' => ['series' => 'Launch'],
         ]);
 
-        $resolved = PostResource::make($post)->resolve();
+        $resolved = app(PostResourceFactory::class)->make($post)->resolve();
 
         self::assertSame(
             [
                 'id', 'slug', 'url', 'title', 'description', 'html', 'author', 'published_at', 'modified_at',
-                'reading_minutes', 'featured', 'og_image', 'tags',
+                'reading_minutes', 'featured', 'og_image', 'tags', 'front_matter',
             ],
             array_keys($resolved),
         );
@@ -41,6 +50,7 @@ final class PostResourceTest extends TestCase
         self::assertSame($post->modified_at?->toIso8601String(), $resolved['modified_at']);
         self::assertSame('https://example.com/i.png', $resolved['og_image']);
         self::assertSame([['name' => 'PHP', 'slug' => 'php', 'url' => url('/tags/php')]], $resolved['tags']);
+        self::assertSame(['series' => 'Launch'], $resolved['front_matter']);
     }
 
     public function testThePostWithoutAnImageNamesTheGeneratedOne(): void
@@ -48,7 +58,7 @@ final class PostResourceTest extends TestCase
         $this->registerFixedRoutes();
         $post = Post::factory()->create(['og_image' => null, 'modified_at' => null]);
 
-        $resolved = PostResource::make($post)->resolve();
+        $resolved = app(PostResourceFactory::class)->make($post)->resolve();
 
         self::assertIsString($resolved['og_image']);
         self::assertStringEndsWith('.png', $resolved['og_image']);

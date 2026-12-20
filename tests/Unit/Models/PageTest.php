@@ -20,6 +20,14 @@ final class PageTest extends TestCase
         self::assertSame(ContentType::PAGE, Page::factory()->create()->refresh()->type);
     }
 
+    public function testFrontMatterIsStoredAsAnArray(): void
+    {
+        $page = Page::factory()->embedded()->create(['front_matter' => ['teaser' => ['label' => 'More']]]);
+
+        self::assertTrue($page->refresh()->embedded);
+        self::assertSame(['teaser' => ['label' => 'More']], $page->front_matter);
+    }
+
     public function testItIsContentOfTheTypePage(): void
     {
         self::assertContains(IsContent::class, class_uses_recursive(Page::class));

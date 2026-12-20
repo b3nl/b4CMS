@@ -505,6 +505,21 @@ final class ContentImportServiceTest extends TestCase
         self::assertSame('https://example.com/full', $post->canonical_url);
     }
 
+    public function testImportStoresTheEmbeddingAndTheFrontMatterOfAPage(): void
+    {
+        $this->writePageFile(
+            'start/01-feature.md',
+            ['embed' => true, 'expandedPage' => 'help/about', 'teaser' => ['label' => 'About us']]
+                + $this->getFrontMatter(),
+        );
+
+        $this->contentImportService->import(...$this->getContentDirectories());
+
+        $page = Page::query()->where('slug', 'start/01-feature')->sole();
+        self::assertTrue($page->embedded);
+        self::assertSame(['expandedPage' => 'help/about', 'teaser' => ['label' => 'About us']], $page->front_matter);
+    }
+
     public function testImportStoresTheModificationDateOfAPage(): void
     {
         $this->writePageFile('about.md', ['modDatetime' => '2024-02-03T04:05:06Z'] + $this->getFrontMatter());

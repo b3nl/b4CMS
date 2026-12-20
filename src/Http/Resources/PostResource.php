@@ -12,14 +12,25 @@ use Illuminate\Http\Resources\Json\JsonResource;
 /**
  * A post as plain data for JSON renderers; its Markdown source and storage columns stay out.
  *
+ * Built by `PostResourceFactory`, which hands in the services.
+ *
  * @mixin Post
  */
 class PostResource extends JsonResource
 {
+    public function __construct(
+        Post $resource,
+        private readonly ContentUrlService $contentUrlService,
+        private readonly TagResourceFactory $tagResourceFactory,
+    ) {
+        parent::__construct($resource);
+    }
+
     /**
      * The public fields of the post, its dates as ISO 8601 strings; `html` is the trusted, pre-rendered content.
      *
      * `og_image` is the resolved image URL: the one the front matter names, else the generated one (null if none).
+     * `front_matter` is the host's own front matter as the import stored it (empty before an import stored any).
      *
      * @param Request $request
      *
@@ -37,18 +48,18 @@ class PostResource extends JsonResource
      *     featured: bool,
      *     og_image: string|null,
      *     tags: array<mixed>,
+     *     front_matter: array<array-key, mixed>,
      * }
      */
     public function toArray(Request $request): array
     {
         $post = $this->resource;
         assert($post instanceof Post);
-        $urls = app(ContentUrlService::class);
 
         return [
             'id' => $post->id,
             'slug' => $post->slug,
-            'url' => $urls->getPostUrl($post),
+            'url' => $this->contentUrlService->getPostUrl($post),
             'title' => $post->title,
             'description' => $post->description,
             'html' => $post->html,
@@ -57,8 +68,9 @@ class PostResource extends JsonResource
             'modified_at' => $post->modified_at?->toIso8601String(),
             'reading_minutes' => $post->reading_minutes,
             'featured' => $post->featured,
-            'og_image' => $urls->getPostOgImageUrl($post),
-            'tags' => TagResource::collection($post->tags)->resolve(),
+            'og_image' => $this->contentUrlService->getPostOgImageUrl($post),
+            'tags' => $this->tagResourceFactory->collection($post->tags)->resolve(),
+            'front_matter' => $post->front_matter ?? [],
         ];
     }
 }

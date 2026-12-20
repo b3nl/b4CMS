@@ -52,7 +52,21 @@ final class ContentDocumentTest extends TestCase
             'no slug' => [['slug' => ''], 'A document needs a slug and a title, [post.md] has none.'],
             'no title' => [['title' => ''], 'A document needs a slug and a title, [post.md] has none.'],
             'tag without slug' => [['tags' => ['' => 'Name']], 'A tag of [post.md] has no slug.'],
+            'embedded post' => [['embedded' => true], 'The post [post.md] cannot be embedded.'],
         ];
+    }
+
+    public function testConstructorKeepsTheEmbeddingAndTheFrontMatterOfAPage(): void
+    {
+        $document = $this->createDocument([
+            'type' => ContentType::PAGE,
+            'tags' => [],
+            'embedded' => true,
+            'frontMatter' => ['teaser' => 'More'],
+        ]);
+
+        self::assertTrue($document->embedded);
+        self::assertSame(['teaser' => 'More'], $document->frontMatter);
     }
 
     public function testConstructorKeepsTheValues(): void
@@ -63,6 +77,14 @@ final class ContentDocumentTest extends TestCase
         self::assertTrue($document->tableOfContents);
         self::assertSame(['php' => 'PHP'], $document->tags);
         self::assertSame('post.md', $document->sourceFile);
+    }
+
+    public function testConstructorLeavesADocumentUnembeddedByDefault(): void
+    {
+        $document = $this->createDocument();
+
+        self::assertFalse($document->embedded);
+        self::assertSame([], $document->frontMatter);
     }
 
     /**

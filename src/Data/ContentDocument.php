@@ -16,7 +16,9 @@ final readonly class ContentDocument
     /**
      * Creates the document and rejects the states a post cannot have.
      *
-     * @throws InvalidArgumentException If the slug or the title is empty, or a tag is keyed by an empty slug.
+     * @phpstan-param array<array-key, mixed> $frontMatter
+     * @throws InvalidArgumentException If the slug or the title is empty, a tag is keyed by an empty slug or a post is
+     *     embedded.
      *
      * @param ContentType $type Whether the file is a post or a page.
      * @param string $slug
@@ -33,6 +35,8 @@ final readonly class ContentDocument
      * @param string|null $canonicalUrl
      * @param string $body The Markdown body.
      * @param string $sourceFile The file name relative to the content directory.
+     * @param bool $embedded Whether the page is only embedded into the host's own pages, without a route of its own.
+     * @param mixed[] $frontMatter The host's own front matter: every key b4CMS does not reserve, as JSON-safe values.
      */
     public function __construct(
         public ContentType $type,
@@ -50,6 +54,8 @@ final readonly class ContentDocument
         public ?string $canonicalUrl,
         public string $body,
         public string $sourceFile,
+        public bool $embedded = false,
+        public array $frontMatter = [],
     ) {
         if ($slug === '' || $title === '') {
             throw new InvalidArgumentException("A document needs a slug and a title, [{$sourceFile}] has none.");
@@ -57,6 +63,10 @@ final readonly class ContentDocument
 
         if (array_key_exists('', $tags)) {
             throw new InvalidArgumentException("A tag of [{$sourceFile}] has no slug.");
+        }
+
+        if ($type === ContentType::POST && $embedded) {
+            throw new InvalidArgumentException("The post [{$sourceFile}] cannot be embedded.");
         }
     }
 }

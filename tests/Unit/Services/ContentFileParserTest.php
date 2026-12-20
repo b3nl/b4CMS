@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace b4CMS\Tests\Unit\Services;
 
+use b4CMS\Contracts\FrontMatterTransformer;
 use b4CMS\Enums\ContentType;
 use b4CMS\Exceptions\InvalidContentException;
 use b4CMS\Services\ContentFileParser;
+use b4CMS\Tests\Fakes\{CountingFrontMatterTransformer, UppercasingFrontMatterTransformer};
 use b4CMS\Tests\TestCase;
 use Carbon\CarbonImmutable;
 use DateTimeImmutable;
@@ -109,6 +111,75 @@ final class ContentFileParserTest extends TestCase
         self::assertSame("\n", $document->body);
     }
 
+    public function testParseIgnoresTheEmbedFlagOfAPost(): void
+    {
+        $frontMatter = ['embed' => 'not even a boolean'] + self::getMinimalFrontMatter();
+
+        $document = $this->contentFileParser->parse(
+            ContentType::POST,
+            self::FILE_NAME,
+            $this->getContents($frontMatter),
+            self::AUTHOR,
+        );
+
+        self::assertFalse($document->embedded);
+    }
+
+    public function testParseKeepsTheFrontMatterOfAPostNextToItsReservedKeys(): void
+    {
+        $frontMatter = ['series' => 'Launch', 'author' => 'Jane Doe', 'ogImage' => '/og.png']
+            + self::getMinimalFrontMatter();
+
+        $document = $this->contentFileParser->parse(
+            ContentType::POST,
+            self::FILE_NAME,
+            $this->getContents($frontMatter),
+            self::AUTHOR,
+        );
+
+        self::assertSame(['series' => 'Launch'], $document->frontMatter);
+        self::assertSame('Jane Doe', $document->author);
+    }
+
+    public function testParseKeepsTheHostsFrontMatterWithoutTheReservedKeys(): void
+    {
+        $frontMatter = [
+            'expandedPage' => 'help/occurrences',
+            'teaser' => ['label' => 'More', 'since' => new DateTimeImmutable('2024-03-04T05:06:07+02:00')],
+            'releasedAt' => new DateTimeImmutable('2024-01-02T10:00:00Z'),
+            'order' => 3,
+            'tags' => ['ignored on a page'],
+            'featured' => true,
+            'embed' => true,
+        ] + self::getMinimalFrontMatter();
+
+        $document = $this->contentFileParser->parse(
+            ContentType::PAGE,
+            'start/01-occurrences.md',
+            $this->getContents($frontMatter),
+            self::AUTHOR,
+        );
+
+        self::assertSame([
+            'expandedPage' => 'help/occurrences',
+            'teaser' => ['label' => 'More', 'since' => '2024-03-04T03:06:07+00:00'],
+            'releasedAt' => '2024-01-02T10:00:00+00:00',
+            'order' => 3,
+        ], $document->frontMatter);
+    }
+
+    public function testParseLeavesAPageUnembeddedByDefault(): void
+    {
+        $document = $this->contentFileParser->parse(
+            ContentType::PAGE,
+            'about.md',
+            $this->getContents(self::getMinimalFrontMatter()),
+            self::AUTHOR,
+        );
+
+        self::assertFalse($document->embedded);
+    }
+
     public function testParseNamesANestedPageAfterItsFolders(): void
     {
         $document = $this->contentFileParser->parse(
@@ -199,6 +270,19 @@ final class ContentFileParserTest extends TestCase
         self::assertNull($document->canonicalUrl);
     }
 
+    public function testParseReadsTheEmbeddingOfAPage(): void
+    {
+        $document = $this->contentFileParser->parse(
+            ContentType::PAGE,
+            'start/01-occurrences.md',
+            $this->getContents(['embed' => true] + self::getMinimalFrontMatter()),
+            self::AUTHOR,
+        );
+
+        self::assertTrue($document->embedded);
+        self::assertSame([], $document->frontMatter);
+    }
+
     /**
      * The parser reads the optional `toc` flag.
      *
@@ -241,6 +325,18 @@ final class ContentFileParserTest extends TestCase
         );
     }
 
+    public function testParseRejectsAnEmbedFlagThatIsNoBoolean(): void
+    {
+        $this->expectExceptionObject(InvalidContentException::forInvalidField('pages/about.md', 'embed', 'a boolean'));
+
+        $this->contentFileParser->parse(
+            ContentType::PAGE,
+            'about.md',
+            $this->getContents(['embed' => 'yes'] + self::getMinimalFrontMatter()),
+            self::AUTHOR,
+        );
+    }
+
     /**
      * The parser names the invalid field.
      *
@@ -275,6 +371,33 @@ final class ContentFileParserTest extends TestCase
             self::FILE_NAME,
             "---\ntitle: [unclosed\n---\nBody",
             self::AUTHOR,
+        );
+    }
+
+    public function testParseShapesTheHostsFrontMatterWithTheTaggedTransformers(): void
+    {
+        app()->tag(
+            [UppercasingFrontMatterTransformer::class, CountingFrontMatterTransformer::class],
+            FrontMatterTransformer::TAG,
+        );
+        $frontMatter = ['teaser' => 'more', 'releasedAt' => new DateTimeImmutable('2024-01-02T10:00:00Z')]
+            + self::getMinimalFrontMatter();
+
+        $document = app(ContentFileParser::class)->parse(
+            ContentType::PAGE,
+            self::FILE_NAME,
+            $this->getContents($frontMatter),
+            self::AUTHOR,
+        );
+
+        self::assertSame(
+            [
+                'teaser' => 'MORE',
+                'releasedAt' => '2024-01-02T10:00:00+00:00',
+                'uppercased' => true,
+                'received' => ['teaser', 'releasedAt', 'uppercased'],
+            ],
+            $document->frontMatter,
         );
     }
 

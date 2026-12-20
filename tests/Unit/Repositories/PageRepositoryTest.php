@@ -45,6 +45,13 @@ final class PageRepositoryTest extends TestCase
         self::assertNull($this->pageRepository->findBySlug('missing'));
     }
 
+    public function testFindPublishedBySlugIgnoresEmbeddedPages(): void
+    {
+        $embedded = Page::factory()->embedded()->create();
+
+        self::assertNull($this->pageRepository->findPublishedBySlug($embedded->slug));
+    }
+
     public function testFindPublishedBySlugIgnoresUnlistedPagesAndPosts(): void
     {
         $page = Page::factory()->create();
@@ -58,12 +65,34 @@ final class PageRepositoryTest extends TestCase
         self::assertNull($this->pageRepository->findPublishedBySlug($post->slug));
     }
 
+    public function testGetPublishedEmbeddedMatchesAFolderWithLettersBeyondAscii(): void
+    {
+        $page = Page::factory()->embedded('über')->create();
+
+        self::assertSame([$page->id], $this->pageRepository->getPublishedEmbedded('über')->modelKeys());
+    }
+
+    public function testGetPublishedEmbeddedReturnsThePublishedEmbeddedPagesInAndBelowTheFolderByFileName(): void
+    {
+        Page::factory()->embedded()->create(['slug' => 'c', 'source_file' => 'start/sub/01-c.md']);
+        Page::factory()->embedded()->create(['slug' => 'a', 'source_file' => 'start/02-a.md']);
+        Page::factory()->embedded()->create(['slug' => 'b', 'source_file' => 'start/01-b.md']);
+        Page::factory()->embedded()->draft()->create(['source_file' => 'start/03-draft.md']);
+        Page::factory()->embedded()->scheduled()->create(['source_file' => 'start/04-scheduled.md']);
+        Page::factory()->create(['slug' => 'start/listed', 'source_file' => 'start/05-listed.md']);
+        Page::factory()->embedded()->create(['source_file' => 'start-page/01-other.md']);
+        Page::factory()->embedded()->create(['source_file' => 'other/start/01-other.md']);
+
+        self::assertSame(['b', 'a', 'c'], $this->pageRepository->getPublishedEmbedded('start')->pluck('slug')->all());
+    }
+
     public function testGetPublishedReturnsListedPagesOrderedBySlug(): void
     {
         Page::factory()->create(['slug' => 'zebra']);
         Page::factory()->create(['slug' => 'alpha']);
         Page::factory()->draft()->create(['slug' => 'draft']);
         Page::factory()->scheduled()->create(['slug' => 'scheduled']);
+        Page::factory()->embedded()->create(['slug' => 'embedded']);
         Post::factory()->create(['slug' => 'a-post']);
 
         self::assertSame(['alpha', 'zebra'], $this->pageRepository->getPublished()->pluck('slug')->all());

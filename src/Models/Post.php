@@ -34,6 +34,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
  * @property string|null $og_image
  * @property string|null $canonical_url
  * @property string $source_file
+ * @property array<array-key, mixed>|null $front_matter The host's own front matter (null until the next import).
  * @property CarbonImmutable|null $created_at
  * @property CarbonImmutable|null $updated_at
  */
@@ -51,6 +52,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
     'reading_minutes',
     'og_image',
     'canonical_url',
+    'front_matter',
     'source_file',
 ])]
 #[Table('b4cms_contents')]
@@ -72,6 +74,7 @@ class Post extends Model
         return [
             'draft' => 'boolean',
             'featured' => 'boolean',
+            'front_matter' => 'array',
             'modified_at' => 'immutable_datetime',
             'published_at' => 'immutable_datetime',
             'reading_minutes' => 'integer',

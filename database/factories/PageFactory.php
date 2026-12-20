@@ -48,6 +48,18 @@ class PageFactory extends Factory
     }
 
     /**
+     * An embedded page, without a route of its own, whose file lies in the folder.
+     *
+     * @param string $folder
+     *
+     * @return static
+     */
+    public function embedded(string $folder = 'start'): static
+    {
+        return $this->state(['embedded' => true, 'source_file' => "{$folder}/" . fake()->unique()->slug(3) . '.md']);
+    }
+
+    /**
      * A page scheduled for the future, hidden until its publication date.
      *
      * @return static
