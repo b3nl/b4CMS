@@ -5,9 +5,10 @@ declare(strict_types=1);
 namespace b4CMS\Tests\Unit;
 
 use b4CMS\B4CMSServiceProvider;
-use b4CMS\Contracts\PageRenderer;
+use b4CMS\Contracts\{FrontMatterTransformer, PageRenderer};
 use b4CMS\Rendering\{BladePageRenderer, InertiaPageRenderer};
-use b4CMS\Tests\Fakes\FakePageRenderer;
+use b4CMS\Services\FrontMatterService;
+use b4CMS\Tests\Fakes\{FakePageRenderer, SeriesFrontMatterTransformer, UppercasingFrontMatterTransformer};
 use b4CMS\Tests\TestCase;
 use Illuminate\Filesystem\Filesystem;
 use Illuminate\Support\ServiceProvider;
@@ -51,6 +52,19 @@ final class B4CMSServiceProviderTest extends TestCase
 
         self::assertSame([$packageConfig], array_map(realpath(...), array_keys($paths)));
         self::assertSame([config_path('b4cms.php')], array_values($paths));
+    }
+
+    public function testTheFrontMatterServiceGetsTheTaggedTransformersInTheirOrder(): void
+    {
+        app()->tag(
+            [UppercasingFrontMatterTransformer::class, SeriesFrontMatterTransformer::class],
+            FrontMatterTransformer::TAG,
+        );
+
+        self::assertSame(
+            ['series' => 'LAUNCH', 'uppercased' => true, 'shapedAsSeries' => true],
+            app(FrontMatterService::class)->transformFrontMatter(['series' => 'launch']),
+        );
     }
 
     public function testThePageRendererIsTheBladeRendererAHostMayRebind(): void

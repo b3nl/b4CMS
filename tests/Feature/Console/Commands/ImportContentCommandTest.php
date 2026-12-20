@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace b4CMS\Tests\Feature\Console\Commands;
 
+use b4CMS\Contracts\FrontMatterTransformer;
 use b4CMS\Models\{Page, Post};
 use b4CMS\Tests\Concerns\{RegistersFixedRoutes, WritesPostFiles};
+use b4CMS\Tests\Fakes\SeriesFrontMatterTransformer;
 use b4CMS\Tests\TestCase;
 use Illuminate\Console\Command;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -85,6 +87,34 @@ final class ImportContentCommandTest extends TestCase
         );
 
         $this->assertModelExists($post);
+    }
+
+    public function test_the_command_imports_an_embedded_page_and_the_shaped_front_matter_of_the_host(): void
+    {
+        app()->tag([SeriesFrontMatterTransformer::class], FrontMatterTransformer::TAG);
+        $this->writePageFile('start/01-occurrences.md', [
+            'title' => 'Occurrences',
+            'description' => 'Mark your deployments',
+            'pubDatetime' => '2024-01-02',
+            'slug' => 'start/occurrences',
+            'embed' => true,
+            'series' => 'Launch',
+        ]);
+        $this->writePostFile('hello.md', [
+            'title' => 'Hello',
+            'description' => 'Hi',
+            'pubDatetime' => '2024-01-02',
+            'hero' => ['image' => 'launch.png', 'alt' => 'A rocket'],
+        ]);
+        $options = ['--posts-path' => $this->getContentDirectory(), '--pages-path' => $this->getPagesDirectory()];
+
+        self::assertSame(Command::SUCCESS, Artisan::call('b4cms:import', $options));
+
+        $page = Page::query()->where('slug', 'start/occurrences')->sole();
+        self::assertTrue($page->embedded);
+        self::assertSame(['series' => 'Launch', 'shapedAsSeries' => true], $page->front_matter);
+        $post = Post::query()->where('slug', 'hello')->sole();
+        self::assertSame(['hero' => ['image' => 'launch.png', 'alt' => 'A rocket']], $post->front_matter);
     }
 
     public function test_the_command_imports_the_configured_directories_by_default(): void
