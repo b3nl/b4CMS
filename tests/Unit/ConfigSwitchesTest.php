@@ -52,6 +52,11 @@ final class ConfigSwitchesTest extends TestCase
         self::assertTrue(config()->boolean('b4cms.' . $key));
     }
 
+    public function testTheHomePageListsTheFeaturedPostsApartByDefault(): void
+    {
+        self::assertTrue($this->loadConfig()['home_featured_posts']);
+    }
+
     public function testTheSwitchesAreOffByDefault(): void
     {
         $config = $this->loadConfig();

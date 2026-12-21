@@ -140,6 +140,18 @@ class PostRepository
     }
 
     /**
+     * Returns the newest listed posts, featured ones included.
+     *
+     * @param int $limit
+     *
+     * @return Collection<int, Post>
+     */
+    public function getRecent(int $limit): Collection
+    {
+        return $this->getPublishedListQuery()->limit($limit)->get();
+    }
+
+    /**
      * Returns the newest listed posts that are not featured.
      *
      * @param int $limit

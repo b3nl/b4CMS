@@ -75,6 +75,7 @@ guest page with its CSRF token is cached and served to every guest.
 | `locale`, `timezone` | `en`, `UTC` | Language of the pages and the time zone dates are shown in (stored in UTC) |
 | `posts_path`, `pages_path` | `resource_path('content/blog')`, `resource_path('content/pages')` | Directories of the Markdown files |
 | `posts_per_index`, `posts_per_page` | `4`, `10` | Posts on the home page and per list page |
+| `home_featured_posts` | `true` | The home page lists the featured posts apart (`featuredPosts`), above the recent ones (`recentPosts`); `false` leaves `featuredPosts` empty and lists every post in `recentPosts`, newest first |
 | `scheduled_post_margin` | `15` | A post is listed once its `pubDatetime` is less than this many minutes away |
 | `list_scheduled_posts` | env `B4CMS_LIST_SCHEDULED_POSTS`, `false` | List scheduled posts right away (a preview; drafts never) |
 | `auto_import` | env `B4CMS_AUTO_IMPORT`, `false` | Let `ImportChangedContent` import changed files (local environment only) |
@@ -100,7 +101,7 @@ slug: a-post                        # default: the file name, lower-cased (GitHu
 modDatetime: 2026-04-01T08:00:00Z   # posts and pages: shows "Updated:"
 draft: true                         # never published
 toc: true                           # table of contents of the ## and ### headings ([TOC] places it)
-featured: true                      # posts only: listed under "Featured"
+featured: true                      # posts only: listed under "Featured" (see home_featured_posts)
 tags: ["AI", "Backlog Management"]  # posts only; a tag's URL is its lodash kebab case
 author: "Name"                      # posts only; default config author
 ogImage: /images/blog/custom.png    # posts only; default: a generated image

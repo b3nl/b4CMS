@@ -85,6 +85,14 @@ final class PostServiceTest extends TestCase
         self::assertSame([], $this->postService->getArchive());
     }
 
+    public function testGetFeaturedPostsIsEmptyWithoutTheFeaturedHomeSection(): void
+    {
+        config(['b4cms.home_featured_posts' => false]);
+        Post::factory()->featured()->create();
+
+        self::assertSame([], $this->postService->getFeaturedPosts()->modelKeys());
+    }
+
     public function testGetFeaturedPostsReturnsTheListedFeaturedPostsNewestFirst(): void
     {
         $older = Post::factory()->featured()->create(['published_at' => now()->subDays(2)]);
@@ -299,6 +307,18 @@ final class PostServiceTest extends TestCase
         Post::factory()->scheduled()->create();
 
         self::assertEqualsCanonicalizing($posts->modelKeys(), $this->postService->getPublishedPosts()->modelKeys());
+    }
+
+    public function testGetRecentPostsIncludeTheFeaturedPostsWithoutTheFeaturedHomeSection(): void
+    {
+        config(['b4cms.home_featured_posts' => false, 'b4cms.posts_per_index' => 2]);
+        [, $featured, $newest] = Post::factory()->count(3)->sequence(
+            ['published_at' => now()->subDays(3)],
+            ['published_at' => now()->subDays(2), 'featured' => true],
+            ['published_at' => now()->subDay()],
+        )->create()->all();
+
+        self::assertSame([$newest->id, $featured->id], $this->postService->getRecentPosts()->modelKeys());
     }
 
     public function testGetRecentPostsReturnsTheNewestNotFeaturedPostsUpToThePostsPerIndex(): void

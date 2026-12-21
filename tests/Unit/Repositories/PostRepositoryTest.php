@@ -114,6 +114,19 @@ final class PostRepositoryTest extends TestCase
         );
     }
 
+    public function testGetRecentReturnsTheNewestListedPostsFeaturedOnesIncluded(): void
+    {
+        Post::factory()->create(['published_at' => now()->subDays(3)]);
+        $featured = Post::factory()->featured()->create(['published_at' => now()->subDays(2)]);
+        $newest = Post::factory()->create(['published_at' => now()->subDay()]);
+        Post::factory()->draft()->create();
+
+        $recent = $this->postRepository->getRecent(2);
+
+        self::assertSame([$newest->id, $featured->id], $recent->modelKeys());
+        self::assertTrue($recent->every(fn (Post $listed): bool => $listed->relationLoaded('tags')));
+    }
+
     public function testGetRelatedBreaksTiesByListOrder(): void
     {
         $tag = Tag::factory()->create();

@@ -45,7 +45,9 @@ return [
     |
     | The directories with the Markdown posts and pages, and how many posts the
     | lists show. A post is listed once its publication date is less than the
-    | scheduled post margin (minutes) away.
+    | scheduled post margin (minutes) away. The home page lists the featured
+    | posts apart, above the recent ones; without that section its recent posts
+    | include the featured ones, newest first.
     |
     */
 
@@ -54,6 +56,8 @@ return [
     'posts_path' => resource_path('content/blog'),
 
     'posts_per_index' => 4,
+
+    'home_featured_posts' => true,
 
     'posts_per_page' => 10,
 
