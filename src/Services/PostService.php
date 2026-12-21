@@ -90,13 +90,13 @@ class PostService
     }
 
     /**
-     * Returns the featured posts of the home page, newest first.
+     * Returns the featured posts of the home page, newest first; none without its featured section.
      *
      * @return Collection<int, Post>
      */
     public function getFeaturedPosts(): Collection
     {
-        return $this->postRepository->getFeatured();
+        return $this->hasFeaturedHomeSection() ? $this->postRepository->getFeatured() : Collection::make();
     }
 
     /**
@@ -283,13 +283,17 @@ class PostService
     }
 
     /**
-     * Returns the newest posts of the home page that are not featured.
+     * Returns the newest posts of the home page: the not featured ones, or all without its featured section.
      *
      * @return Collection<int, Post>
      */
     public function getRecentPosts(): Collection
     {
-        return $this->postRepository->getRecentNotFeatured(config()->integer('b4cms.posts_per_index'));
+        $limit = config()->integer('b4cms.posts_per_index');
+
+        return $this->hasFeaturedHomeSection()
+            ? $this->postRepository->getRecentNotFeatured($limit)
+            : $this->postRepository->getRecent($limit);
     }
 
     /**
@@ -302,6 +306,16 @@ class PostService
     public function getRelatedPosts(Post $post): Collection
     {
         return $this->postRepository->getRelated($post, self::RELATED_POSTS_LIMIT);
+    }
+
+    /**
+     * Does the home page list the featured posts apart, above the recent ones?
+     *
+     * @return bool
+     */
+    private function hasFeaturedHomeSection(): bool
+    {
+        return config()->boolean('b4cms.home_featured_posts');
     }
 
     /**
